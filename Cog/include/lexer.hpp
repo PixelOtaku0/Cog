@@ -5,6 +5,10 @@
 
 namespace cg {
 
+    // The keywords in the language.
+    constexpr u64 KeywordCount = 10;
+    extern const std::array<str, KeywordCount> KEYWORDS;
+
 	// A reference to a part of 'CoG' code.
 	struct Position {
 
@@ -125,10 +129,10 @@ namespace cg {
         Token makeMUL();                // Make a '*' or '**' token
 
     private:
+        char m_current_char;
         str m_fileName;
         str m_inputText;
         Position m_pos;
-        char m_current_char;
     };
 
 

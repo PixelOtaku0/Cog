@@ -3,12 +3,31 @@
 
 namespace cg {
 
+	// Keywords
+	const std::array<str, KeywordCount> KEYWORDS = {
+		"if",
+		"elif",
+		"else",
+
+		"while",
+		"pass",
+
+		"for",
+
+		"fn",
+		"return",
+
+		"or",
+		"and"
+	};
+
 	// Position
 	Position::Position(i32 s, i32 e, i32 c, i32 l)
 		: start(s), end(e), col(c), line(l) {
 	}
 
 	void Position::advance(char c) {
+
 		end += 1;
 		col += 1;
 
@@ -97,18 +116,17 @@ namespace cg {
 		// check whether or not there's anything in the inputText to tokenize.
 		ASSERT((!m_inputText.empty()), "cannot tokenize empty string");
 
-		// Initialize position
-		m_pos = Position(0, 0, 0, 1);
 		m_current_char = m_inputText[0];
+		m_pos = { 0, 0, 0, 1 };
 	}
 
 	LexerResult Lexer::genTokens() {
 		LexerResult result = {};
 
-		while (m_pos.end < (m_inputText.length() - 1)) {
+		while (m_pos.end < m_inputText.length()) {
 
 			// skip white space
-			if (in_array<char>(m_current_char, { ' ', '\n', '\t' })) advance();
+			if (contains(m_current_char, { ' ', '\n', '\t' })) advance();
 
 			// skip comments
 			else if (m_current_char == '#') {
@@ -202,7 +220,34 @@ namespace cg {
 			}
 
 			// two character lexemes
-			// ...
+			else if (m_current_char == '=') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeEQ());
+			}
+			else if (m_current_char == '!') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeBANG());
+			}
+			else if (m_current_char == '>') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeGT());
+			}
+			else if (m_current_char == '<') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeLT());
+			}
+			else if (m_current_char == '.') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeDOT());
+			}
+			else if (m_current_char == '-') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeMINUS());
+			}
+			else if (m_current_char == '*') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeMUL());
+			}
 
 			// complex lexemes
 			else if (IsNum(m_current_char)) {
@@ -225,19 +270,22 @@ namespace cg {
 			}
 		}
 
+		// create 'End Of File' token
+		result.tokenArray.emplace_back("EoF", m_pos.copy(), Token::Type::EoF);
+
 		return result;
 	}
 
 	void Lexer::advance() {
 		m_pos.advance(m_current_char);
-		m_current_char = (m_pos.end < m_inputText.length()) ? m_inputText[m_pos.end] : m_current_char;
+		m_current_char = (m_pos.end < m_inputText.length()) ? m_inputText[m_pos.end] : '\0';
 	}
 
 	char Lexer::peek(i32 offset) {
 		char result = '\0';
 
 		if (static_cast<u64>(m_pos.end + offset) < m_inputText.length()) {
-			result =  m_inputText[m_pos.end + offset];
+			result = m_inputText[m_pos.end + offset];
 		}
 		return result;
 	}
@@ -264,37 +312,193 @@ namespace cg {
 		tok.type = (dotCnt == 0) ? Token::Type::INT : Token::Type::FLOAT;
 		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
 		tok.positiion = m_pos.copy();
-		m_pos.start = m_pos.end;
 
 		return tok;
 	}
 	Token Lexer::makeString() {
-		return {};
+
+		// move past the 1st quotation mark
+		advance();
+
+		// advance till we get to the next quotation mark
+		while (m_current_char != '"') {
+			advance();
+		}
+
+		// move past the 2nd quotation mark.
+		advance();
+
+
+		// create the token
+		Token tok = {};
+		tok.type = Token::Type::STRING;
+		tok.value = m_inputText.substr(m_pos.start + 1, m_pos.end - m_pos.start - 2);
+		tok.positiion = m_pos.copy();
+
+		return tok;
 	}
 	Token Lexer::makeIdentifier() {
-		return {};
+
+		// advance till we get to a character that can't be part of the identifier.
+		while (IsAlpha(m_current_char) || IsNum(m_current_char)) {
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = (contains(tok.value, KEYWORDS)) ? Token::Type::KEYWORD : Token::Type::IDENTIFIER;
+		tok.positiion = m_pos.copy();
+
+		return tok;
 	}
 
 	Token Lexer::makeEQ() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::EQ;
+		if (m_current_char == '=') {
+			type = Token::Type::EE;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 	Token Lexer::makeBANG() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::BANG;
+		if (m_current_char == '=') {
+			type = Token::Type::NE;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 	Token Lexer::makeGT() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::GT;
+		if (m_current_char == '=') {
+			type = Token::Type::GTE;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 	Token Lexer::makeLT() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::LT;
+		if (m_current_char == '=') {
+			type = Token::Type::LTE;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 	Token Lexer::makeDOT() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::DOT;
+		if (m_current_char == '.') {
+			type = Token::Type::DOTDOT;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 	Token Lexer::makeMINUS() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::MINUS;
+		if (m_current_char == '>') {
+			type = Token::Type::ARROW;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 	Token Lexer::makeMUL() {
-		return {};
+
+		// move past current character
+		advance();
+
+		// get the token type
+		Token::Type type = Token::Type::MUL;
+		if (m_current_char == '*') {
+			type = Token::Type::POW;
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.type = type;
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
 	}
 
 } // cg

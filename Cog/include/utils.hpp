@@ -4,29 +4,17 @@
 
 namespace cg {
 
-    // Check if a value is in a vector of other values of the same type. O(n) time complexity.
-    template<typename _T>
-    bool in_array(_T test, std::vector<_T> _arr) {
-        for (auto _a : _arr) {
-            if (_a == test) return true;
-        }
-        return false;
+    // Check if a value of type 'T' is in a container of other values of the same type.
+    template<typename _T, typename _Container>
+    bool contains(const _T& value, const _Container& c) {
+        return std::find(std::begin(c), std::end(c), value) != std::end(c);
     }
 
-    // Check if a value is in an initializer_list of other values of the same type. O(n) time complexity.
-    template<typename _T>
-    bool in_array(_T test, std::initializer_list<_T> _arr) {
-        for (auto _a : _arr) {
-            if (_a == test) return true;
-        }
-        return false;
-    }
-
-    // Check if a value is in an array of other values of the same type. O(n) time complexity.
+    // Check if a value is in a c-style array of other values of the same type.
     template<typename _T, u64 _Size>
-    bool in_array(_T test, std::array<_T, _Size> _arr) {
+    bool contains(const _T& value, const _T (&c)[_Size]) {
         for (u64 i = 0; i < _Size; i++) {
-            if (_arr[i] == test) return true;
+            if (c[i] == value) return true;
         }
         return false;
     }
