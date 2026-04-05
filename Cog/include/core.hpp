@@ -30,6 +30,7 @@
 
 // Type Aliases
 using str = std::string;
+using vstr = std::string_view;
 
 using u8 = uint8_t;
 using u16 = uint16_t;

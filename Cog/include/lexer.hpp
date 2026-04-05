@@ -6,7 +6,7 @@
 namespace cg {
 
     // The keywords in the language.
-    constexpr u64 KeywordCount = 10;
+    constexpr u64 KeywordCount = 8;
     extern const std::array<str, KeywordCount> KEYWORDS;
 
 	// A reference to a part of 'CoG' code.
@@ -48,48 +48,44 @@ namespace cg {
             RCURL,          // }
 
             PLUS,           // +
+            MINUS,          // -
             DIV,            // /
+            MUL,            // *
             MOD,            // %
+            POW,            // **
 
             BIT_AND,        // &
             BIT_OR,         // |
             BIT_XOR,        // ^
             BIT_NOT,        // ~
-
-            COMMA,          // ,
-            COLON,          // :
-            SEMICOLON,      // ;
+            BIT_RSHFT,      // >>
+            BIT_LSHFT,      // <<
 
             EQ,             // =
             EE,             // ==
-
-            BANG,           // !
             NE,             // !=
-            
             GT,             // >
             GTE,            // >=
-            BIT_RSHFT,      // >>
-            
             LT,             // <
             LTE,            // <=
-            BIT_LSHFT,      // <<
             
+            NOT,            // !
+            AND,            // &&
+            OR,             // ||
             
+            COMMA,          // ,
+            COLON,          // :
+            SEMICOLON,      // ;
             DOT,            // .
             DOTDOT,         // ..
-            
-            MINUS,          // -
             ARROW,          // ->
-            
-            MUL,            // *
-            POW,            // **
 
             EoF             // [eof]
 		};
 
         Type type = Type::INT;
 		Position positiion = {};
-		str value = "";
+        vstr value = {};
 
         Token() = default;
         Token(str val, Position pos, Type typ);
@@ -113,20 +109,15 @@ namespace cg {
         LexerResult genTokens();
 
     private:
-        void advance();
-        char peek(i32 offset);
+        void advance();                                                         // Advance the position
+        char peek(i32 offset);                                                  // Peek a char a certain offset away
+        vstr getView(u64 size = 1);                                             // Create a view of the inputText from the current position
 
-        Token makeNumber();             // Makes an INT or FLOAT token
-        Token makeString();             // Makes a STRING token
-        Token makeIdentifier();         // Makes an IDENTIFIER or KEYWORD token
-
-        Token makeEQ();                 // Make a '=' or '==' token
-        Token makeBANG();               // Make a '!' or '!=' token
-        Token makeGT();                 // Make a '>', '>=' or '>>' token
-        Token makeLT();                 // Make a '<', '<=' or '<<' token
-        Token makeDOT();                // Make a '.' or '..'
-        Token makeMINUS();              // make a '-' or '->' token
-        Token makeMUL();                // Make a '*' or '**' token
+        Token makeNumber();                                                     // Makes an INT or FLOAT token
+        Token makeString();                                                     // Makes a STRING token
+        Token makeIdentifier();                                                 // Makes an IDENTIFIER or KEYWORD token
+        Token makeOneCharToken(Token::Type T);                                  // Makes a 1 character token
+        Token makeTwoCharToken(Token::Type T1, char check, Token::Type T2);     // Makes a 2 character token.
 
     private:
         char m_current_char;
