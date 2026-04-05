@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core.hpp"
+#include "error.hpp"
 
 namespace cg {
 
@@ -28,7 +29,7 @@ namespace cg {
 
 		enum class Type: u8 {
 
-            NIL,            // Represents emptiness and is always falsey
+            // NIL,            // Represents emptiness and is always falsey
             INT,            // Represents a positive or negative number whole number.
             FLOAT,          // Represents a positive or negative real number.
             STRING,         // Represents a list of characters.
@@ -43,35 +44,41 @@ namespace cg {
             RCURL,          // }
 
             PLUS,           // +
-            MINUS,          // -
-            MUL,            // *
             DIV,            // /
-            POW,            // **
             MOD,            // %
-
-            EQ,             // =
-            EE,             // ==
-            NE,             // !=
-            GT,             // >
-            LT,             // <
-            GTE,            // >=
-            LTE,            // <=
-            BANG,           // !
 
             BIT_AND,        // &
             BIT_OR,         // |
             BIT_XOR,        // ^
             BIT_NOT,        // ~
-            BIT_LSHFT,      // <<
-            BIT_RSHFT,      // >>
-
 
             COMMA,          // ,
-            ARROW,          // ->
             COLON,          // :
             SEMICOLON,      // ;
+
+            EQ,             // =
+            EE,             // ==
+
+            BANG,           // !
+            NE,             // !=
+            
+            GT,             // >
+            GTE,            // >=
+            BIT_RSHFT,      // >>
+            
+            LT,             // <
+            LTE,            // <=
+            BIT_LSHFT,      // <<
+            
+            
             DOT,            // .
             DOTDOT,         // ..
+            
+            MINUS,          // -
+            ARROW,          // ->
+            
+            MUL,            // *
+            POW,            // **
 
             EoF             // [eof]
 		};
@@ -86,6 +93,43 @@ namespace cg {
         bool matches(Type t, str v) const;
         static str TypeToStr(Type t);
 	};
+
+
+    // This is a result from the lexer, it can either be a list of tokens or an error.
+    struct LexerResult {
+        std::vector<Token> tokenArray;
+        Err err;
+    };
+
+    // Generates and array of lexemes from a source file.
+    class Lexer {
+    public:
+        Lexer() = delete;
+        Lexer(str fileName, str inputText);
+        LexerResult genTokens();
+
+    private:
+        void advance();
+        char peek(i32 offset);
+
+        Token makeNumber();             // Makes an INT or FLOAT token
+        Token makeString();             // Makes a STRING token
+        Token makeIdentifier();         // Makes an IDENTIFIER or KEYWORD token
+
+        Token makeEQ();                 // Make a '=' or '==' token
+        Token makeBANG();               // Make a '!' or '!=' token
+        Token makeGT();                 // Make a '>', '>=' or '>>' token
+        Token makeLT();                 // Make a '<', '<=' or '<<' token
+        Token makeDOT();                // Make a '.' or '..'
+        Token makeMINUS();              // make a '-' or '->' token
+        Token makeMUL();                // Make a '*' or '**' token
+
+    private:
+        str m_fileName;
+        str m_inputText;
+        Position m_pos;
+        char m_current_char;
+    };
 
 
 

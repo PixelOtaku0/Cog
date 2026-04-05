@@ -1,4 +1,5 @@
 #include <lexer.hpp>
+#include <utils.hpp>
 
 namespace cg {
 
@@ -25,7 +26,8 @@ namespace cg {
 
 	// Token
 	Token::Token(str val, Position pos, Type typ)
-		: value(val), positiion(pos), type(typ) {}
+		: value(val), positiion(pos), type(typ) {
+	}
 
 	bool Token::matches(Type t, str v) const {
 		return (type == t) && (value == v);
@@ -34,7 +36,7 @@ namespace cg {
 	str Token::TypeToStr(Type t) {
 
 		switch (t) {
-		case Token::Type::NIL: return "NIL"; break;
+			//case Token::Type::NIL: return "NIL"; break;
 		case Token::Type::INT: return "INT"; break;
 		case Token::Type::FLOAT: return "FLOAT"; break;
 		case Token::Type::STRING: return "STRING"; break;
@@ -85,6 +87,214 @@ namespace cg {
 
 		// will never execute, this is only here to stop 'pedantic' warnings.
 		return "";
+	}
+
+
+
+	// Lexer
+	Lexer::Lexer(str fileName, str inputText) : m_fileName(fileName), m_inputText(inputText) {
+
+		// check whether or not there's anything in the inputText to tokenize.
+		ASSERT((!m_inputText.empty()), "cannot tokenize empty string");
+
+		// Initialize position
+		m_pos = Position(0, 0, 0, 1);
+		m_current_char = m_inputText[0];
+	}
+
+	LexerResult Lexer::genTokens() {
+		LexerResult result = {};
+
+		while (m_pos.end < (m_inputText.length() - 1)) {
+
+			// skip white space
+			if (in_array<char>(m_current_char, { ' ', '\n', '\t' })) advance();
+
+			// skip comments
+			else if (m_current_char == '#') {
+				while (m_current_char != '\n' && m_current_char != '\n') advance();
+				if (m_current_char != '\n') advance();
+			}
+
+			// single character lexemes
+			else if (m_current_char == '(') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("(", m_pos.copy(), Token::Type::LPARENTH);
+				advance();
+			}
+			else if (m_current_char == ')') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back(")", m_pos.copy(), Token::Type::RPARENTH);
+				advance();
+			}
+			else if (m_current_char == '[') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("[", m_pos.copy(), Token::Type::LSQUARE);
+				advance();
+			}
+			else if (m_current_char == ']') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("]", m_pos.copy(), Token::Type::RSQUARE);
+				advance();
+			}
+			else if (m_current_char == '{') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("[", m_pos.copy(), Token::Type::LCURL);
+				advance();
+			}
+			else if (m_current_char == '}') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("[", m_pos.copy(), Token::Type::RCURL);
+				advance();
+			}
+
+			else if (m_current_char == '+') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("+", m_pos.copy(), Token::Type::PLUS);
+				advance();
+			}
+			else if (m_current_char == '/') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("/", m_pos.copy(), Token::Type::DIV);
+				advance();
+			}
+			else if (m_current_char == '%') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("%", m_pos.copy(), Token::Type::MOD);
+				advance();
+			}
+
+			else if (m_current_char == '&') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("&", m_pos.copy(), Token::Type::BIT_AND);
+				advance();
+			}
+			else if (m_current_char == '|') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("|", m_pos.copy(), Token::Type::BIT_OR);
+				advance();
+			}
+			else if (m_current_char == '^') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("^", m_pos.copy(), Token::Type::BIT_XOR);
+				advance();
+			}
+			else if (m_current_char == '~') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back("~", m_pos.copy(), Token::Type::BIT_NOT);
+				advance();
+			}
+
+			else if (m_current_char == ',') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back(",", m_pos.copy(), Token::Type::COMMA);
+				advance();
+			}
+			else if (m_current_char == ':') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back(":", m_pos.copy(), Token::Type::COLON);
+				advance();
+			}
+			else if (m_current_char == ';') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.emplace_back(";", m_pos.copy(), Token::Type::SEMICOLON);
+				advance();
+			}
+
+			// two character lexemes
+			// ...
+
+			// complex lexemes
+			else if (IsNum(m_current_char)) {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeNumber());
+			}
+			else if (IsAlpha(m_current_char)) {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeIdentifier());
+			}
+			else if (m_current_char == '"') {
+				m_pos.start = m_pos.end;
+				result.tokenArray.push_back(makeString());
+			}
+
+			else {
+				// Return an error
+				Err err = { m_pos.copy(), Err::Type::IllegalCharErr, str("'") + m_current_char + "' is an invalid character" };
+				return { {}, err };
+			}
+		}
+
+		return result;
+	}
+
+	void Lexer::advance() {
+		m_pos.advance(m_current_char);
+		m_current_char = (m_pos.end < m_inputText.length()) ? m_inputText[m_pos.end] : m_current_char;
+	}
+
+	char Lexer::peek(i32 offset) {
+		char result = '\0';
+
+		if (static_cast<u64>(m_pos.end + offset) < m_inputText.length()) {
+			result =  m_inputText[m_pos.end + offset];
+		}
+		return result;
+	}
+
+	Token Lexer::makeNumber() {
+
+		i32 dotCnt = 0;
+
+		// get all the characteres that make up the number
+		while (IsNum(m_current_char) || m_current_char == '.') {
+			if (m_current_char == '.') {
+				if (dotCnt == 0 && IsNum(peek(1))) {
+					dotCnt += 1;
+				}
+				else {
+					break;
+				}
+			}
+			advance();
+		}
+
+		// create the token
+		Token tok = {};
+		tok.type = (dotCnt == 0) ? Token::Type::INT : Token::Type::FLOAT;
+		tok.value = m_inputText.substr(m_pos.start, m_pos.end - m_pos.start);
+		tok.positiion = m_pos.copy();
+		m_pos.start = m_pos.end;
+
+		return tok;
+	}
+	Token Lexer::makeString() {
+		return {};
+	}
+	Token Lexer::makeIdentifier() {
+		return {};
+	}
+
+	Token Lexer::makeEQ() {
+		return {};
+	}
+	Token Lexer::makeBANG() {
+		return {};
+	}
+	Token Lexer::makeGT() {
+		return {};
+	}
+	Token Lexer::makeLT() {
+		return {};
+	}
+	Token Lexer::makeDOT() {
+		return {};
+	}
+	Token Lexer::makeMINUS() {
+		return {};
+	}
+	Token Lexer::makeMUL() {
+		return {};
 	}
 
 } // cg

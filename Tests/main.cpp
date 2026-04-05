@@ -2,11 +2,21 @@
 
 int main() {
 
-    auto pos = cg::Position(0, 0, 0, 0);
+    str IN = cg::readF("test.cg");
 
-    auto err = cg::Err(pos, cg::Err::Type::IllegalCharErr, "'a' is an invalid character");
+    cg::Lexer lexer("stdin", IN);
+    cg::LexerResult result = lexer.genTokens();
 
-    std::cout << err.ToString() << std::endl;
+    if (result.err) {
+        std::cout << result.err.ToString() << std::endl;
+    }
+    else {
+        std::cout << "Tokens[" << result.tokenArray.size() << "]:\n";
+        for (u64 i = 0; i < result.tokenArray.size(); i++) {
+            std::cout << result.tokenArray[i].value << std::endl;
+        }
+    }
+
 
     return 0;
 }
