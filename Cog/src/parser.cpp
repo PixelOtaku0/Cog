@@ -1,8 +1,15 @@
 #include <parser.hpp>
+#include <utils.hpp>
 
 namespace cg {
 
 	// Node
+	str Node::ToString() {
+		return "";
+	}
+
+
+	// SyntaxTree
 	u32 SyntaxTree::NilNode() {
 		Node node = {};
 		node.type = Node::Type::NilNode;
@@ -95,20 +102,40 @@ namespace cg {
 
 
 	// Parser
-	Parser::Parser(std::vector<Token> tokenArray)
-		: m_tokenArray(tokenArray) {
+	Parser::Parser(std::vector<Token> tokenArray) : m_tokenArray(tokenArray) {
+		advance();
 	}
 
 	std::pair<SyntaxTree, Err> Parser::parse() {
 
-		std::cout << "token array size: " << m_tokenArray.size() << std::endl;
+		ParseResult result = expr();
+		if (result.err) {
+			std::cout << result.err.ToString() << std::endl;
+		}
+
+		std::cout << "syntax tree nodes:\n";
+		for (auto& n : m_SyntaxTree.m_nodes) {
+			std::cout << (i32)n.type << std::endl;
+		}
 
 		return {};
 	}
 
-	Token Parser::advance() {
-		if (static_cast<u64>(m_tokenIndex) < m_tokenArray.size()) m_tokenIndex++;
-		return m_tokenArray[m_tokenIndex];
+	void Parser::advance() {
+		if (m_tokenIndex < static_cast<i64>(m_tokenArray.size())) m_tokenIndex += 1;
+
+		std::cout << "[" << cg::Token::TypeToStr(m_tokenArray[m_tokenIndex].type) << "]: ";
+
+		switch (m_tokenArray[m_tokenIndex].type) {
+		case cg::Token::Type::INT: std::cout << "\033[1;36m"; break;
+		case cg::Token::Type::FLOAT: std::cout << "\033[1;32m"; break;
+		case cg::Token::Type::STRING: std::cout << "\033[1;33m"; break;
+		case cg::Token::Type::KEYWORD: std::cout << "\033[1;35m"; break;
+		default: break;
+		}
+		std::cout << m_tokenArray[m_tokenIndex].value << "\033[0m" << std::endl;
+		
+		m_currentToken = m_tokenArray[m_tokenIndex];
 	}
 
 	u32 Parser::lbp(Token tok) {
@@ -163,16 +190,36 @@ namespace cg {
 	ParseResult Parser::nud(Token tok) {
 		ParseResult result = {};
 
+		if (tok.type == Token::Type::INT || tok.type == Token::Type::FLOAT) {
+			return result.Success(m_SyntaxTree.NumNode(tok));
+		}
+		else if (tok.type == Token::Type::STRING) {
+			return result.Success(m_SyntaxTree.StrNode(tok));
+		}
+		else if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::NOT })) {
+			u32 operand = result.Register(expr());
+			if (result.err) return result;
+			return result.Success(m_SyntaxTree.UnaryOpNode(tok, operand));
+		}
 
-
-		return result;
+		// Make error
+		return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected INT, FLOAT, STRING, IDENTIFIER, '+', '-', '(', or '['" });
 	}
 	ParseResult Parser::led(Token tok, u32 lhs) {
 		ParseResult result = {};
 
-
-
-		return result;
+		if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::MUL, Token::Type::DIV })) {
+			u32 rhs = result.Register(expr(lbp(tok)));
+			if (result.err) return result;
+			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
+		}
+		else if (tok.type == Token::Type::POW) {
+			u32 rhs = result.Register(expr(lbp(tok) - 1));
+			if (result.err) return result;
+			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
+		}
+		
+		return result.Success(lhs);
 	}
 
 } // cg

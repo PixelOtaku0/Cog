@@ -40,6 +40,8 @@ namespace cg {
 		Type type;
 		Position position;
 
+		str ToString();
+
 		// TODO: decide whether the rest of this should be static or not.
 
 		// Data storage layouts.
@@ -70,7 +72,6 @@ namespace cg {
 		u32 BinOpNode(Token op, u32 left_operand, u32 right_operand);
 		u32 CallNode(Token callee, u32 start, u32 count);
 
-	private:
 		std::vector<Node> m_nodes;
 	};
 
@@ -96,7 +97,7 @@ namespace cg {
 		std::pair<SyntaxTree, Err> parse();
 
 	private:
-		Token advance();
+		void advance();
 
 		u32 lbp(Token tok);
 		ParseResult expr(u32 rbp = 0);
@@ -108,7 +109,7 @@ namespace cg {
 		Token m_currentToken = {};
 		std::vector<Token> m_tokenArray;
 
-		std::vector<SyntaxTree> m_SyntaxTrees;
+		SyntaxTree m_SyntaxTree = {};
 	};
 
 } // cg

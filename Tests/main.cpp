@@ -9,7 +9,18 @@ int main() {
 
     if (result.err) {
         std::cout << result.err.ToString() << std::endl;
+        return -1;
     }
+
+    cg::Parser parser(result.tokenArray);
+    auto [AST, err] = parser.parse();
+
+
+    return 0;
+}
+
+/*
+
     else {
         std::cout << "Tokens[" << result.tokenArray.size() << "] = {\n";
 
@@ -31,10 +42,4 @@ int main() {
         }
         std::cout << "]\n";
     }
-
-    cg::Parser parser(result.tokenArray);
-    auto [AST, err] = parser.parse();
-
-
-    return 0;
-}
+*/
