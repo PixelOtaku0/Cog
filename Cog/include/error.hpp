@@ -20,9 +20,10 @@ namespace cg {
 		Err() = default;
 		Err(Position pos, Type type, str description);
 
+		// convert Err to a string
 		str ToString() const { return m_msg; }
 
-		// convert an Err Type to a string
+		// convert Err::Type to a string
 		static str TypeToStr(Type t);
 
 		explicit operator bool() const { return !m_msg.empty(); }

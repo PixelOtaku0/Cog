@@ -32,6 +32,9 @@ int main() {
         std::cout << "]\n";
     }
 
+    cg::Parser parser(result.tokenArray);
+    auto [AST, err] = parser.parse();
+
 
     return 0;
 }

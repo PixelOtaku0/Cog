@@ -69,6 +69,9 @@ Scoped<_T> MakeScoped(Args... args) {
 
 // '#' Defines
 
+// self
+#define SELF (*this)
+
 // template as string
 template<typename T> const char* getTypeName();
 #define TEMPLATE_NAME(T) template<> const char* getTypeName<T>() { return #T; }

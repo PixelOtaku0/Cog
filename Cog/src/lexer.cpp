@@ -10,7 +10,10 @@ namespace cg {
 		"else",
 		"while",
 		"pass",
+		"continue",
+		"break",
 		"for",
+		"in",
 		"fn",
 		"return",
 	};
@@ -39,7 +42,7 @@ namespace cg {
 
 	// Token
 	Token::Token(str val, Position pos, Type typ)
-		: value(val), positiion(pos), type(typ) {
+		: value(val), position(pos), type(typ) {
 	}
 
 	bool Token::matches(Type t, str v) const {
@@ -49,7 +52,7 @@ namespace cg {
 	str Token::TypeToStr(Type t) {
 
 		switch (t) {
-			//case Token::Type::NIL: return "NIL"; break;
+
 		case Token::Type::INT: return "INT"; break;
 		case Token::Type::FLOAT: return "FLOAT"; break;
 		case Token::Type::STRING: return "STRING"; break;
@@ -89,6 +92,7 @@ namespace cg {
 		case Token::Type::GTE: return "GTE"; break;
 		case Token::Type::LTE: return "LTE"; break;
 
+		case Token::Type::QUERY: return "QUERY"; break;
 		case Token::Type::COMMA: return "COMMA"; break;
 		case Token::Type::ARROW: return "ARROW"; break;
 		case Token::Type::COLON: return "COLON"; break;
@@ -145,7 +149,8 @@ namespace cg {
 			else if (m_current_char == '/') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::DIV));
 			else if (m_current_char == '%') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::MOD));
 			else if (m_current_char == '^') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::BIT_XOR));
-			else if (m_current_char == '~') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::BIT_OR));
+			else if (m_current_char == '~') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::BIT_NOT));
+			else if (m_current_char == '?') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::QUERY));
 			else if (m_current_char == ',') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::COMMA));
 			else if (m_current_char == ':') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::COLON));
 			else if (m_current_char == ';') result.tokenArray.emplace_back(makeOneCharToken(Token::Type::SEMICOLON));
@@ -224,14 +229,14 @@ namespace cg {
 		Token tok = {};
 		tok.type = (dotCnt == 0) ? Token::Type::INT : Token::Type::FLOAT;
 		tok.value = getView(m_pos.end - m_pos.start);
-		tok.positiion = m_pos.copy();
+		tok.position = m_pos.copy();
 
 		return tok;
 	}
 	Token Lexer::makeString() {
 
-		// update the start
-		m_pos.start = m_pos.end;
+		// update the start (In the case of strings, we have to account for the quotes)
+		m_pos.start = m_pos.end + 1;
 
 		// move past the 1st quotation mark
 		advance();
@@ -249,7 +254,7 @@ namespace cg {
 		Token tok = {};
 		tok.type = Token::Type::STRING;
 		tok.value = getView(m_pos.end - m_pos.start - 2);
-		tok.positiion = m_pos.copy();
+		tok.position = m_pos.copy();
 
 		return tok;
 	}
@@ -267,7 +272,7 @@ namespace cg {
 		Token tok = {};
 		tok.value = getView(m_pos.end - m_pos.start);
 		tok.type = (contains(tok.value, KEYWORDS)) ? Token::Type::KEYWORD : Token::Type::IDENTIFIER;
-		tok.positiion = m_pos.copy();
+		tok.position = m_pos.copy();
 
 		return tok;
 	}
@@ -283,7 +288,7 @@ namespace cg {
 		Token tok = {};
 		tok.value = getView(m_pos.end - m_pos.start);
 		tok.type = T;
-		tok.positiion = m_pos.copy();
+		tok.position = m_pos.copy();
 
 		return tok;
 
@@ -307,7 +312,7 @@ namespace cg {
 		Token tok = {};
 		tok.value = getView(m_pos.end - m_pos.start);
 		tok.type = type;
-		tok.positiion = m_pos.copy();
+		tok.position = m_pos.copy();
 
 		return tok;
 

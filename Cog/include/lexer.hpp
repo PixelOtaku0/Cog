@@ -6,7 +6,7 @@
 namespace cg {
 
     // The keywords in the language.
-    constexpr u64 KeywordCount = 8;
+    constexpr u64 KeywordCount = 11;
     extern const std::array<str, KeywordCount> KEYWORDS;
 
 	// A reference to a part of 'CoG' code.
@@ -73,6 +73,7 @@ namespace cg {
             AND,            // &&
             OR,             // ||
             
+            QUERY,          // ?
             COMMA,          // ,
             COLON,          // :
             SEMICOLON,      // ;
@@ -84,7 +85,7 @@ namespace cg {
 		};
 
         Type type = Type::INT;
-		Position positiion = {};
+		Position position = {};
         vstr value = {};
 
         Token() = default;
@@ -93,6 +94,14 @@ namespace cg {
         bool matches(Type t, str v) const;
         static str TypeToStr(Type t);
 	};
+
+
+    // A tree made out of nodes
+    class AST {
+    public:
+
+    private:
+    };
 
 
     // This is a result from the lexer, it can either be a list of tokens or an error.
@@ -116,7 +125,7 @@ namespace cg {
         Token makeNumber();                                                     // Makes an INT or FLOAT token
         Token makeString();                                                     // Makes a STRING token
         Token makeIdentifier();                                                 // Makes an IDENTIFIER or KEYWORD token
-        Token makeOneCharToken(Token::Type T);                                  // Makes a 1 character token
+        Token makeOneCharToken(Token::Type T);                                  // Makes a 1 charcter token
         Token makeTwoCharToken(Token::Type T1, char check, Token::Type T2);     // Makes a 2 character token.
 
     private:
