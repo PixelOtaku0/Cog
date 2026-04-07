@@ -38,6 +38,7 @@ namespace cg {
 
 		// Members
 		Type type;
+		// TODO: add parent index
 		Position position;
 
 		str ToString();
@@ -49,6 +50,7 @@ namespace cg {
 		struct UnaryOp { Token op; u32 operand; };
 		struct BinaryOp { Token op; u32 left_operand; u32 right_operand; };
 		struct Call { Token callee; u32 start; u32 count; };
+		// TODO: implement the rest.
 
 		// The data for the specific Node Type.
 		std::variant<std::monostate, Literal, UnaryOp, BinaryOp, Call> data;
@@ -71,6 +73,7 @@ namespace cg {
 		u32 UnaryOpNode(Token op, u32 operand);
 		u32 BinOpNode(Token op, u32 left_operand, u32 right_operand);
 		u32 CallNode(Token callee, u32 start, u32 count);
+		// TODO: implement the rest.
 
 		std::vector<Node> m_nodes;
 	};
