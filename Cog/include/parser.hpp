@@ -34,26 +34,19 @@ namespace cg {
 			ReturnNode,
 			FnDefNode,
 			VarDeclareNode,
-		};
 
-		// Members
-		Type type;
-		// TODO: add parent index
-		Position position;
+		} type = Type::NilNode;
 
-		str ToString();
-
-		// TODO: decide whether the rest of this should be static or not.
+		static str TypeToStr(Type type);
 
 		// Data storage layouts.
-		struct Literal { Token tok; };											// NilNode, NumNode, StrNode, VarAccessNode
-		struct UnaryOp { Token op; u32 operand; };
-		struct BinaryOp { Token op; u32 left_operand; u32 right_operand; };
-		struct Call { Token callee; u32 start; u32 count; };
+		struct UnaryOp { u32 operand; };
+		struct BinaryOp { u32 left_operand; u32 right_operand; };
+		struct Call { u32 start; u32 count; };
 		// TODO: implement the rest.
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, Literal, UnaryOp, BinaryOp, Call> data;
+		std::variant<std::monostate, UnaryOp, BinaryOp, Call> data;
 
 	private:
 		friend class SyntaxTree;
@@ -66,6 +59,12 @@ namespace cg {
 	public:
 		SyntaxTree() = default;
 
+		// Debug information
+		struct DBG {
+			Token op_tok = {};
+			Position pos;
+		};
+
 		// Node Factory Methods
 		u32 NilNode();
 		u32 NumNode(Token tok);
@@ -75,6 +74,11 @@ namespace cg {
 		u32 CallNode(Token callee, u32 start, u32 count);
 		// TODO: implement the rest.
 
+		str ToString(str& inputText);
+		str NodeDump(u32 index, str& inputText, u32 indent = 0);
+
+		u32 m_root = 0;
+		std::vector<DBG> m_debugInfo;
 		std::vector<Node> m_nodes;
 	};
 

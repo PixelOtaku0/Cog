@@ -4,80 +4,159 @@
 namespace cg {
 
 	// Node
-	str Node::ToString() {
+	str Node::TypeToStr(Type type) {
+
+		switch (type) {
+		case Type::NilNode: return "NilNode"; break;
+		case Type::NumNode: return "NumNode"; break;
+		case Type::StrNode: return "StrNode"; break;
+		case Type::UnaryOpNode: return "UnaryOpNode"; break;
+		case Type::BinOpNode: return "BinOpNode"; break;
+		case Type::CallNode: return "CallNode"; break;
+		case Type::TernaryOpNode: return "TernaryOpNode"; break;
+		case Type::GetItemNode: return "GetItemNode"; break;
+		case Type::GroupNode: return "GroupNode"; break;
+		case Type::VarAccessNode: return "VarAccessNode"; break;
+		case Type::VarAssignNode: return "VarAssignNode"; break;
+		case Type::IfNode: return "IfNode"; break;
+		case Type::WhileNode: return "WhileNode"; break;
+		case Type::BlockNode: return "BlockNode"; break;
+		case Type::ReturnNode: return "ReturnNode"; break;
+		case Type::FnDefNode: return "FnDefNode"; break;
+		case Type::VarDeclareNode: return "VarDeclareNode"; break;
+		}
+
+		ASSERT(0, "Invalid Node Type!!!");
 		return "";
 	}
 
 
 	// SyntaxTree
 	u32 SyntaxTree::NilNode() {
+		u32 index = m_nodes.size();
+
 		Node node = {};
 		node.type = Node::Type::NilNode;
-		node.position = Position(-1, -1, -1, 1);
-
-		u32 index = m_nodes.size();
 		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.pos = { 0, 0, 0, 1 };
+		m_debugInfo.push_back(dbg);
+
 		return index;
 	}
 	u32 SyntaxTree::NumNode(Token tok) {
-		Node::Literal literal = { tok };
+		u32 index = m_nodes.size();
 
 		Node node = {};
 		node.type = Node::Type::NumNode;
-		node.position = tok.position;
-		node.data = literal;
-
-		u32 index = m_nodes.size();
 		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.pos = tok.position;
+		m_debugInfo.push_back(dbg);
+
 		return index;
 	}
 	u32 SyntaxTree::StrNode(Token tok) {
-		Node::Literal literal = { tok };
+		u32 index = m_nodes.size();
 
 		Node node = {};
 		node.type = Node::Type::StrNode;
-		node.position = tok.position;
-		node.data = literal;
-
-		u32 index = m_nodes.size();
 		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.pos = tok.position;
+		m_debugInfo.push_back(dbg);
+
 		return index;
 	}
 	u32 SyntaxTree::UnaryOpNode(Token op, u32 operand) {
-		Node::UnaryOp unaryOp = { op, operand };
+		u32 index = m_nodes.size();
+		Node::UnaryOp unaryOp = { operand };
 
 		Node node = {};
 		node.type = Node::Type::UnaryOpNode;
-		node.position = op.position;		// TODO!!!
 		node.data = unaryOp;
-
-		u32 index = m_nodes.size();
 		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = op;
+		dbg.pos = { op.position.start, m_debugInfo[operand].pos.end, op.position.col, op.position.line};			// TODO!!
+		m_debugInfo.push_back(dbg);
+
 		return index;
 	}
 	u32 SyntaxTree::BinOpNode(Token op, u32 left_operand, u32 right_operand) {
-		Node::BinaryOp binOp = { op, left_operand, right_operand };
+		u32 index = m_nodes.size();
+		Node::BinaryOp binOp = { left_operand, right_operand };
 
 		Node node = {};
 		node.type = Node::Type::BinOpNode;
-		node.position = op.position;		// TODO!!!
 		node.data = binOp;
-
-		u32 index = m_nodes.size();
 		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = op;
+		dbg.pos = { m_debugInfo[left_operand].pos.start, m_debugInfo[right_operand].pos.end, op.position.col, op.position.line };
+		m_debugInfo.push_back(dbg);
+
 		return index;
 	}
 	u32 SyntaxTree::CallNode(Token callee, u32 start, u32 count) {
-		Node::Call call = { callee, start, count };
+		u32 index = m_nodes.size();
+		Node::Call call = { start, count };
 
 		Node node = {};
-		node.type = Node::Type::CallNode;
-		node.position = callee.position;		// TODO!!!
+		node.type = Node::Type::BinOpNode;
 		node.data = call;
-
-		u32 index = m_nodes.size();
 		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = callee;
+		dbg.pos = { callee.position.start, m_debugInfo[start + count].pos.end, callee.position.col, callee.position.line };
+		m_debugInfo.push_back(dbg);
+
 		return index;
+	}
+
+
+	str SyntaxTree::ToString(str& inputText) {
+		return NodeDump(m_root, inputText, 0);
+	}
+	str SyntaxTree::NodeDump(u32 index, str& inputText, u32 indent) {
+		std::stringstream ss;
+
+		Node& n = m_nodes[index];
+		DBG& dbg = m_debugInfo[index];
+		for (u64 i = 0; i < indent; i++) ss << "\t";
+
+		// Display literals
+		if (dbg.op_tok.type == Token::Type::EoF) {
+			ss << "(" << Node::TypeToStr(n.type) << ": " << vstr(inputText).substr(dbg.pos.start, dbg.pos.end - dbg.pos.start) << ")\n";
+		}
+		else {
+			ss << "(" << Node::TypeToStr(n.type) << ": " << dbg.op_tok.value << ")\n";
+		}
+
+		// Display Operators
+		if (std::holds_alternative<Node::UnaryOp>(n.data)) {
+			auto& d = std::get<Node::UnaryOp>(n.data);
+			ss << NodeDump(d.operand, inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::BinaryOp>(n.data)) {
+			auto& d = std::get<Node::BinaryOp>(n.data);
+			ss << NodeDump(d.left_operand, inputText, indent + 1);
+			ss << NodeDump(d.right_operand, inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::Call>(n.data)) {
+			auto& d = std::get<Node::Call>(n.data);
+			for (u64 i = 0; i < d.count; i++) {
+				ss << NodeDump(d.start + i, inputText, indent + 1);
+			}
+		}
+
+		return ss.str();
 	}
 
 
@@ -109,16 +188,20 @@ namespace cg {
 	std::pair<SyntaxTree, Err> Parser::parse() {
 
 		ParseResult result = expr();
+
+		std::cout << "\ntoken array:\n";
 		if (result.err) {
 			std::cout << result.err.ToString() << std::endl;
 		}
 
-		std::cout << "syntax tree nodes:\n";
+		std::cout << "\nsyntax tree nodes:\n";
 		for (auto& n : m_SyntaxTree.m_nodes) {
-			std::cout << (i32)n.type << std::endl;
+			std::cout << Node::TypeToStr(n.type) << std::endl;
 		}
 
-		return {};
+		if (result.err) return std::pair<SyntaxTree, Err>({}, result.err);
+		m_SyntaxTree.m_root = result.node;
+		return std::pair<SyntaxTree, Err>(m_SyntaxTree, {});
 	}
 
 	void Parser::advance() {
@@ -134,7 +217,7 @@ namespace cg {
 		default: break;
 		}
 		std::cout << m_tokenArray[m_tokenIndex].value << "\033[0m" << std::endl;
-		
+
 		m_currentToken = m_tokenArray[m_tokenIndex];
 	}
 
@@ -185,21 +268,24 @@ namespace cg {
 		}
 
 		// 3. return node
-		return result;
+		return result.Success(lhs);
 	}
 	ParseResult Parser::nud(Token tok) {
 		ParseResult result = {};
 
 		if (tok.type == Token::Type::INT || tok.type == Token::Type::FLOAT) {
 			return result.Success(m_SyntaxTree.NumNode(tok));
+
 		}
 		else if (tok.type == Token::Type::STRING) {
 			return result.Success(m_SyntaxTree.StrNode(tok));
+
 		}
 		else if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::NOT })) {
 			u32 operand = result.Register(expr());
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.UnaryOpNode(tok, operand));
+
 		}
 
 		// Make error
@@ -212,13 +298,15 @@ namespace cg {
 			u32 rhs = result.Register(expr(lbp(tok)));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
+
 		}
 		else if (tok.type == Token::Type::POW) {
 			u32 rhs = result.Register(expr(lbp(tok) - 1));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
+
 		}
-		
+
 		return result.Success(lhs);
 	}
 

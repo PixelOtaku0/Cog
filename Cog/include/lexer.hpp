@@ -84,7 +84,7 @@ namespace cg {
             EoF             // [eof]
 		};
 
-        Type type = Type::INT;
+        Type type = Type::EoF;
 		Position position = {};
         vstr value = {};
 

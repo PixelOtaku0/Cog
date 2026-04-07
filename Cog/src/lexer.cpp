@@ -286,7 +286,7 @@ namespace cg {
 
 		// create the token
 		Token tok = {};
-		tok.value = getView(m_pos.end - m_pos.start);
+		tok.value = getView(1);
 		tok.type = T;
 		tok.position = m_pos.copy();
 
@@ -310,7 +310,7 @@ namespace cg {
 
 		// create the token
 		Token tok = {};
-		tok.value = getView(m_pos.end - m_pos.start);
+		tok.value = getView(2);
 		tok.type = type;
 		tok.position = m_pos.copy();
 
