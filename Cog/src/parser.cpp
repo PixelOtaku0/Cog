@@ -132,9 +132,9 @@ namespace cg {
 
 		return index;
 	}
-	u32 SyntaxTree::VarAssignNode(u32 variable, u32 expression) {
+	u32 SyntaxTree::VarAssignNode(u32 target, u32 expression) {
 		u32 index = m_nodes.size();
-		Node::Assignment assignment = { variable, expression };
+		Node::Assignment assignment = { target, expression };
 
 		Node node = {};
 		node.type = Node::Type::VarAssignNode;
@@ -142,10 +142,42 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[variable].op_tok;
-		dbg.pos = { m_debugInfo[variable].pos.start, m_debugInfo[expression].pos.end, m_debugInfo[variable].pos.col, m_debugInfo[variable].pos.line };
+		dbg.op_tok = m_debugInfo[target].op_tok;
+		dbg.pos = { m_debugInfo[target].pos.start, m_debugInfo[expression].pos.end, m_debugInfo[target].pos.col, m_debugInfo[target].pos.line };
 		m_debugInfo.push_back(dbg);
 
+		return index;
+	}
+	u32 SyntaxTree::TernaryOpNode(u32 condition, u32 then_expr, u32 else_expr) {
+		u32 index = m_nodes.size();
+		Node::Ternary ternary = { condition, then_expr, else_expr };
+
+		Node node = {};
+		node.type = Node::Type::TernaryOpNode;
+		node.data = ternary;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[condition].op_tok;
+		dbg.pos = { m_debugInfo[condition].pos.start, m_debugInfo[else_expr].pos.end, m_debugInfo[condition].pos.col, m_debugInfo[condition].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::GetItemNode(u32 target, u32 idx) {
+		u32 index = m_nodes.size();
+		Node::GetItem getItem = { target, idx };
+
+		Node node = {};
+		node.type = Node::Type::GetItemNode;
+		node.data = getItem;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[target].op_tok;
+		dbg.pos = { m_debugInfo[target].pos.start, m_debugInfo[target].pos.end, m_debugInfo[target].pos.col, m_debugInfo[target].pos.line };
+		m_debugInfo.push_back(dbg);
+		
 		return index;
 	}
 
@@ -199,11 +231,22 @@ namespace cg {
 
 			// display "variable"
 			ss << getIndent(indent + 1) << "Variable:\n";
-			ss << NodeDump(d.variable, inputText, indent + 2);
+			ss << NodeDump(d.target, inputText, indent + 2);
 
 			// display "expression"
 			ss << getIndent(indent + 1) << "Expression:\n";
 			ss << NodeDump(d.expression, inputText, indent + 2);
+		}
+		else if (std::holds_alternative<Node::Ternary>(n.data)) {
+			auto& d = std::get<Node::Ternary>(n.data);
+
+			// display "then expression"
+			ss << getIndent(indent + 1) << "Then Expression:\n";
+			ss << NodeDump(d.then_expr, inputText, indent + 2);
+
+			// display "else expression"
+			ss << getIndent(indent + 1) << "Else Expression:\n";
+			ss << NodeDump(d.else_expr, inputText, indent + 2);
 		}
 		else if (std::holds_alternative<Node::Call>(n.data)) {
 			auto& d = std::get<Node::Call>(n.data);
@@ -218,6 +261,13 @@ namespace cg {
 				this;
 				ss << NodeDump(m_args[d.start + i], inputText, indent + 2);
 			}
+		}
+		else if (std::holds_alternative<Node::GetItem>(n.data)) {
+			auto& d = std::get<Node::GetItem>(n.data);
+
+			// display "index"
+			ss << getIndent(indent + 1) << "Index:\n";
+			ss << NodeDump(d.index, inputText, indent + 2);
 		}
 
 		// 4. return the stream as a string
@@ -358,7 +408,13 @@ namespace cg {
 	ParseResult Parser::led(Token tok, u32 lhs) {
 		ParseResult result = {};
 
-		if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::MUL, Token::Type::DIV })) {
+		if (contains(tok.type, {
+				Token::Type::OR, Token::Type::AND, Token::Type::EE,
+				Token::Type::NE, Token::Type::GT, Token::Type::LT,
+				Token::Type::GTE, Token::Type::LTE, Token::Type::PLUS,
+				Token::Type::MINUS, Token::Type::MUL, Token::Type::DIV,
+				Token::Type::POW, Token::Type::MOD
+			})) {
 			u32 rhs = result.Register(expr(lbp(tok)));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
@@ -375,6 +431,30 @@ namespace cg {
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.VarAssignNode(lhs, rhs));
 
+		}
+		else if (tok.type == Token::Type::QUERY) {
+			u32 then_expr = result.Register(expr());
+			if (result.err) return result;
+
+			if (m_currentToken.type == Token::Type::COLON) {
+				advance();
+
+				u32 else_expr = result.Register(expr(lbp(tok) - 1));
+				if (result.err) return result;
+				return result.Success(m_SyntaxTree.TernaryOpNode(lhs, then_expr, else_expr));
+			}
+
+			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ':'" });
+		}
+		else if (tok.type == Token::Type::LSQUARE) {
+			u32 idx = result.Register(expr());
+			if (result.err) return result;
+
+			if (m_currentToken.type == Token::Type::RSQUARE) {
+				return result.Success(m_SyntaxTree.GetItemNode(lhs, idx));
+			}
+
+			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ']'" });
 		}
 		else if (tok.type == Token::Type::LPARENTH) {
 			u32 start = 0;
@@ -406,7 +486,7 @@ namespace cg {
 			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
 		}
 
-		return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected '=', '?', '||', '&&', '==', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '**', '!', '-', '.', '(', or '['" });
+		return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an operator e.g. '=', '?', '||', '&&', '==', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '**', '!', '-', '.', '(', or '['" });
 	}
 
 } // cg

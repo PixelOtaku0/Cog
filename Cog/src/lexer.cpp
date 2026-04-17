@@ -246,15 +246,14 @@ namespace cg {
 			advance();
 		}
 
-		// move past the 2nd quotation mark.
-		advance();
-
-
 		// create the token
 		Token tok = {};
 		tok.type = Token::Type::STRING;
 		tok.value = getView(m_pos.end - m_pos.start - 2);
 		tok.position = m_pos.copy();
+
+		// move past the 2nd quotation mark
+		advance();
 
 		return tok;
 	}
