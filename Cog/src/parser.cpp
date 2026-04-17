@@ -328,7 +328,7 @@ namespace cg {
 
 	std::pair<SyntaxTree, Err> Parser::parse() {
 
-		ParseResult result = expr();
+		ParseResult result = stmt();
 
 		if (result.err) {
 			std::cout << result.err.ToString() << std::endl;
@@ -352,6 +352,7 @@ namespace cg {
 	u32 Parser::lbp(Token tok) {
 		u32 result = 0;
 
+		// TODO: add the binary operators
 		switch (tok.type) {
 		case Token::Type::EQ:		result = 1; break;
 		case Token::Type::QUERY:	result = 2; break;
@@ -544,4 +545,48 @@ namespace cg {
 		return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an operator e.g. '=', '?', '||', '&&', '==', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '**', '!', '-', '.', '(', or '['" });
 	}
 
+
+	ParseResult Parser::stmt() {
+		ParseResult result = {};
+
+		return expr_stmt();
+	}
+	ParseResult Parser::expr_stmt() {
+		ParseResult result = {};
+
+		// 1. parse expression via Pratt-Parser
+		u32 _expr = result.Register(expr());
+		if (result.err) return result;
+
+		// 2. check for a semi-colon
+		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			advance();
+			return result.Success(_expr);
+		}
+		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
+	}
+	ParseResult Parser::let_stmt() {
+		ParseResult result = {};
+		return result;
+	}
+	ParseResult Parser::if_stmt() {
+		ParseResult result = {};
+		return result;
+	}
+	ParseResult Parser::for_stmt() {
+		ParseResult result = {};
+		return result;
+	}
+	ParseResult Parser::while_stmt() {
+		ParseResult result = {};
+		return result;
+	}
+	ParseResult Parser::return_stmt() {
+		ParseResult result = {};
+		return result;
+	}
+	ParseResult Parser::block_stmt() {
+		ParseResult result = {};
+		return result;
+	}
 } // cg

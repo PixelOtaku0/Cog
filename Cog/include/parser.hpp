@@ -114,10 +114,21 @@ namespace cg {
 	private:
 		void advance();
 
-		u32 lbp(Token tok);									// return the left binding power of an operator.
+		// Expression Parsing (Pratt-Parsing)
+		u32 lbp(Token tok);
 		ParseResult expr(u32 rbp = 0);
 		ParseResult nud(Token tok);
 		ParseResult led(Token tok, u32 lhs);
+
+		// Statement Parsing (Recursive Descent)
+		ParseResult stmt();
+		ParseResult expr_stmt();
+		ParseResult let_stmt();
+		ParseResult if_stmt();
+		ParseResult for_stmt();
+		ParseResult while_stmt();
+		ParseResult return_stmt();
+		ParseResult block_stmt();
 
 	private:
 		i32 m_tokenIndex = -1;

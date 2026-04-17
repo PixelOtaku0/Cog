@@ -96,14 +96,6 @@ namespace cg {
 	};
 
 
-    // A tree made out of nodes
-    class AST {
-    public:
-
-    private:
-    };
-
-
     // This is a result from the lexer, it can either be a list of tokens or an error.
     struct LexerResult {
         std::vector<Token> tokenArray;
