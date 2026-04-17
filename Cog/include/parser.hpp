@@ -46,10 +46,10 @@ namespace cg {
 		struct Assignment { u32 target; u32 expression; };
 		struct Ternary { u32 condition; u32 then_expr; u32 else_expr; };
 		struct GetItem { u32 target; u32 index; };
-		// TODO: implement the rest.
+		struct Group { u32 start; u32 count; };
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem> data;
+		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group> data;
 
 	private:
 		friend class SyntaxTree;
@@ -79,7 +79,7 @@ namespace cg {
 		u32 VarAssignNode(u32 target, u32 expression);
 		u32 TernaryOpNode(u32 condition, u32 then_expr, u32 else_expr);
 		u32 GetItemNode(u32 target, u32 idx);
-		// TODO: implement the rest.
+		u32 GroupItemNode(u32 start, u32 count);
 
 		str ToString(str& inputText);
 		str NodeDump(u32 index, str& inputText, u32 indent = 0);

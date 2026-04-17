@@ -127,7 +127,7 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = m_debugInfo[callee].op_tok;
-		dbg.pos = { m_debugInfo[callee].pos.start, m_debugInfo[m_args[start] + count - 1].pos.end, m_debugInfo[callee].pos.col, m_debugInfo[callee].pos.line };
+		dbg.pos = { m_debugInfo[callee].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[callee].pos.col, m_debugInfo[callee].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -178,6 +178,22 @@ namespace cg {
 		dbg.pos = { m_debugInfo[target].pos.start, m_debugInfo[target].pos.end, m_debugInfo[target].pos.col, m_debugInfo[target].pos.line };
 		m_debugInfo.push_back(dbg);
 		
+		return index;
+	}
+	u32 SyntaxTree::GroupItemNode(u32 start, u32 count) {
+		u32 index = m_nodes.size();
+		Node::Group group = { start, count };
+
+		Node node = {};
+		node.type = Node::Type::GroupNode;
+		node.data = group;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		m_debugInfo.push_back(dbg);
+
 		return index;
 	}
 
@@ -268,6 +284,16 @@ namespace cg {
 			// display "index"
 			ss << getIndent(indent + 1) << "Index:\n";
 			ss << NodeDump(d.index, inputText, indent + 2);
+		}
+		else if (std::holds_alternative<Node::Group>(n.data)) {
+			auto& d = std::get<Node::Group>(n.data);
+
+			// diplay "group"
+			ss << getIndent(indent + 1) << "Group [\033[1;36m" << d.count << "\033[0m]\n";
+			for (u64 i = 0; i < d.count; i++) {
+				this;
+				ss << NodeDump(m_args[d.start + i], inputText, indent + 2);
+			}
 		}
 
 		// 4. return the stream as a string
@@ -400,6 +426,35 @@ namespace cg {
 				return result.Success(_expr);
 			}
 			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
+		}
+		else if (tok.type == Token::Type::LSQUARE) {
+			u32 start = 0;
+			u32 count = 0;
+			std::vector<u32> args;
+
+			if (m_currentToken.type != Token::Type::RSQUARE) {
+				args.push_back(result.Register(expr()));
+				if (result.err) return result;
+
+				while (m_currentToken.type == Token::Type::COMMA) {
+					advance();
+
+					args.push_back(result.Register(expr()));
+					if (result.err) return result;
+				}
+			}
+
+			if (m_currentToken.type == Token::Type::RSQUARE) {
+				advance();
+
+				// push args into args vector in a contigueous fashion
+				start = m_SyntaxTree.m_args.size();
+				count = args.size();
+				for (u64 i = 0; i < args.size(); i++) m_SyntaxTree.m_args.push_back(args[i]);
+
+				return result.Success(m_SyntaxTree.GroupItemNode(start, count));
+			}
+			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ']'" });
 		}
 
 		// Make error
