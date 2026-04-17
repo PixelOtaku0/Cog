@@ -43,10 +43,11 @@ namespace cg {
 		struct UnaryOp { u32 operand; };
 		struct BinaryOp { u32 left_operand; u32 right_operand; };
 		struct Call { u32 callee; u32 start; u32 count; };
+		struct Assignment { u32 variable; u32 expression; };
 		// TODO: implement the rest.
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, UnaryOp, BinaryOp, Call> data;
+		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment> data;
 
 	private:
 		friend class SyntaxTree;
@@ -73,6 +74,7 @@ namespace cg {
 		u32 UnaryOpNode(Token op, u32 operand);
 		u32 BinOpNode(Token op, u32 left_operand, u32 right_operand);
 		u32 CallNode(u32 callee, u32 start, u32 count);
+		u32 VarAssignNode(u32 variable, u32 expression);
 		// TODO: implement the rest.
 
 		str ToString(str& inputText);

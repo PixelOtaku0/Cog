@@ -132,6 +132,22 @@ namespace cg {
 
 		return index;
 	}
+	u32 SyntaxTree::VarAssignNode(u32 variable, u32 expression) {
+		u32 index = m_nodes.size();
+		Node::Assignment assignment = { variable, expression };
+
+		Node node = {};
+		node.type = Node::Type::VarAssignNode;
+		node.data = assignment;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[variable].op_tok;
+		dbg.pos = { m_debugInfo[variable].pos.start, m_debugInfo[expression].pos.end, m_debugInfo[variable].pos.col, m_debugInfo[variable].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
 
 
 	str SyntaxTree::ToString(str& inputText) {
@@ -142,10 +158,10 @@ namespace cg {
 		Node& n = m_nodes[index];
 		DBG& dbg = m_debugInfo[index];
 
-		auto getIndent = [](u64 lvl) -> str { return str(lvl, '\t'); };
+		auto getIndent = [](u64 lvl) -> str { ; return str(lvl, '\t'); };
 
 		// 1. display "Header" (Node Type and immediate value/operator)
-		ss << getIndent(indent) << "[" << Node::TypeToStr(n.type) << "]";
+		ss << getIndent(indent) << "[\033[1;33m" << Node::TypeToStr(n.type) << "\033[0m]";
 
 
 		// 2. display "Info" (Add extra information based on the node type)
@@ -154,7 +170,7 @@ namespace cg {
 		case Node::Type::NumNode:
 		case Node::Type::StrNode:
 		case Node::Type::VarAccessNode:
-			ss << ": " << vstr(inputText).substr(dbg.pos.start, dbg.pos.end - dbg.pos.start);
+			ss << ": \033[1;32m" << vstr(inputText).substr(dbg.pos.start, dbg.pos.end - dbg.pos.start) << "\033[0m";
 			break;
 
 		case Node::Type::UnaryOpNode:
@@ -178,6 +194,17 @@ namespace cg {
 			ss << NodeDump(d.left_operand, inputText, indent + 1);
 			ss << NodeDump(d.right_operand, inputText, indent + 1);
 		}
+		else if (std::holds_alternative<Node::Assignment>(n.data)) {
+			auto& d = std::get<Node::Assignment>(n.data);
+
+			// display "variable"
+			ss << getIndent(indent + 1) << "Variable:\n";
+			ss << NodeDump(d.variable, inputText, indent + 2);
+
+			// display "expression"
+			ss << getIndent(indent + 1) << "Expression:\n";
+			ss << NodeDump(d.expression, inputText, indent + 2);
+		}
 		else if (std::holds_alternative<Node::Call>(n.data)) {
 			auto& d = std::get<Node::Call>(n.data);
 
@@ -186,7 +213,7 @@ namespace cg {
 			ss << NodeDump(d.callee, inputText, indent + 2);
 
 			// diplay "args"
-			ss << getIndent(indent + 1) << "Args [" << d.count << "]\n";
+			ss << getIndent(indent + 1) << "Args [\033[1;36m" << d.count << "\033[0m]\n";
 			for (u64 i = 0; i < d.count; i++) {
 				this;
 				ss << NodeDump(m_args[d.start + i], inputText, indent + 2);
@@ -341,6 +368,12 @@ namespace cg {
 			u32 rhs = result.Register(expr(lbp(tok) - 1));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
+
+		}
+		else if (tok.type == Token::Type::EQ) {
+			u32 rhs = result.Register(expr());
+			if (result.err) return result;
+			return result.Success(m_SyntaxTree.VarAssignNode(lhs, rhs));
 
 		}
 		else if (tok.type == Token::Type::LPARENTH) {
