@@ -42,7 +42,7 @@ namespace cg {
 		// Data storage layouts.
 		struct UnaryOp { u32 operand; };
 		struct BinaryOp { u32 left_operand; u32 right_operand; };
-		struct Call { u32 start; u32 count; };
+		struct Call { u32 callee; u32 start; u32 count; };
 		// TODO: implement the rest.
 
 		// The data for the specific Node Type.
@@ -69,9 +69,10 @@ namespace cg {
 		u32 NilNode();
 		u32 NumNode(Token tok);
 		u32 StrNode(Token tok);
+		u32 VarAccessNode(Token tok);
 		u32 UnaryOpNode(Token op, u32 operand);
 		u32 BinOpNode(Token op, u32 left_operand, u32 right_operand);
-		u32 CallNode(Token callee, u32 start, u32 count);
+		u32 CallNode(u32 callee, u32 start, u32 count);
 		// TODO: implement the rest.
 
 		str ToString(str& inputText);
@@ -80,6 +81,7 @@ namespace cg {
 		u32 m_root = 0;
 		std::vector<DBG> m_debugInfo;
 		std::vector<Node> m_nodes;
+		std::vector<u32> m_args;
 	};
 
 
@@ -106,7 +108,7 @@ namespace cg {
 	private:
 		void advance();
 
-		u32 lbp(Token tok);
+		u32 lbp(Token tok);									// return the left binding power of an operator.
 		ParseResult expr(u32 rbp = 0);
 		ParseResult nud(Token tok);
 		ParseResult led(Token tok, u32 lhs);

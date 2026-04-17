@@ -71,6 +71,19 @@ namespace cg {
 
 		return index;
 	}
+	u32 SyntaxTree::VarAccessNode(Token tok) {
+		u32 index = m_nodes.size();
+
+		Node node = {};
+		node.type = Node::Type::VarAccessNode;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.pos = tok.position;
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
 	u32 SyntaxTree::UnaryOpNode(Token op, u32 operand) {
 		u32 index = m_nodes.size();
 		Node::UnaryOp unaryOp = { operand };
@@ -82,7 +95,7 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = op;
-		dbg.pos = { op.position.start, m_debugInfo[operand].pos.end, op.position.col, op.position.line};			// TODO!!
+		dbg.pos = { op.position.start, m_debugInfo[operand].pos.end, op.position.col, op.position.line};
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -103,18 +116,18 @@ namespace cg {
 
 		return index;
 	}
-	u32 SyntaxTree::CallNode(Token callee, u32 start, u32 count) {
+	u32 SyntaxTree::CallNode(u32 callee, u32 start, u32 count) {
 		u32 index = m_nodes.size();
-		Node::Call call = { start, count };
+		Node::Call call = { callee, start, count };
 
 		Node node = {};
-		node.type = Node::Type::BinOpNode;
+		node.type = Node::Type::CallNode;
 		node.data = call;
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = callee;
-		dbg.pos = { callee.position.start, m_debugInfo[start + count].pos.end, callee.position.col, callee.position.line };
+		dbg.op_tok = m_debugInfo[callee].op_tok;
+		dbg.pos = { m_debugInfo[callee].pos.start, m_debugInfo[m_args[start] + count - 1].pos.end, m_debugInfo[callee].pos.col, m_debugInfo[callee].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -126,20 +139,36 @@ namespace cg {
 	}
 	str SyntaxTree::NodeDump(u32 index, str& inputText, u32 indent) {
 		std::stringstream ss;
-
 		Node& n = m_nodes[index];
 		DBG& dbg = m_debugInfo[index];
-		for (u64 i = 0; i < indent; i++) ss << "\t";
 
-		// Display literals
-		if (dbg.op_tok.type == Token::Type::EoF) {
-			ss << "(" << Node::TypeToStr(n.type) << ": " << vstr(inputText).substr(dbg.pos.start, dbg.pos.end - dbg.pos.start) << ")\n";
-		}
-		else {
-			ss << "(" << Node::TypeToStr(n.type) << ": " << dbg.op_tok.value << ")\n";
-		}
+		auto getIndent = [](u64 lvl) -> str { return str(lvl, '\t'); };
 
-		// Display Operators
+		// 1. display "Header" (Node Type and immediate value/operator)
+		ss << getIndent(indent) << "[" << Node::TypeToStr(n.type) << "]";
+
+
+		// 2. display "Info" (Add extra information based on the node type)
+		switch (n.type) {
+
+		case Node::Type::NumNode:
+		case Node::Type::StrNode:
+		case Node::Type::VarAccessNode:
+			ss << ": " << vstr(inputText).substr(dbg.pos.start, dbg.pos.end - dbg.pos.start);
+			break;
+
+		case Node::Type::UnaryOpNode:
+		case Node::Type::BinOpNode:
+			ss << ": " << dbg.op_tok.value;
+			break;
+
+		default:
+			break;
+		}
+		ss << "\n";
+
+
+		// 3. display "Children"
 		if (std::holds_alternative<Node::UnaryOp>(n.data)) {
 			auto& d = std::get<Node::UnaryOp>(n.data);
 			ss << NodeDump(d.operand, inputText, indent + 1);
@@ -151,11 +180,20 @@ namespace cg {
 		}
 		else if (std::holds_alternative<Node::Call>(n.data)) {
 			auto& d = std::get<Node::Call>(n.data);
+
+			// display "callee"
+			ss << getIndent(indent + 1) << "Callee:\n";
+			ss << NodeDump(d.callee, inputText, indent + 2);
+
+			// diplay "args"
+			ss << getIndent(indent + 1) << "Args [" << d.count << "]\n";
 			for (u64 i = 0; i < d.count; i++) {
-				ss << NodeDump(d.start + i, inputText, indent + 1);
+				this;
+				ss << NodeDump(m_args[d.start + i], inputText, indent + 2);
 			}
 		}
 
+		// 4. return the stream as a string
 		return ss.str();
 	}
 
@@ -189,7 +227,6 @@ namespace cg {
 
 		ParseResult result = expr();
 
-		std::cout << "\ntoken array:\n";
 		if (result.err) {
 			std::cout << result.err.ToString() << std::endl;
 		}
@@ -206,18 +243,6 @@ namespace cg {
 
 	void Parser::advance() {
 		if (m_tokenIndex < static_cast<i64>(m_tokenArray.size())) m_tokenIndex += 1;
-
-		std::cout << "[" << cg::Token::TypeToStr(m_tokenArray[m_tokenIndex].type) << "]: ";
-
-		switch (m_tokenArray[m_tokenIndex].type) {
-		case cg::Token::Type::INT: std::cout << "\033[1;36m"; break;
-		case cg::Token::Type::FLOAT: std::cout << "\033[1;32m"; break;
-		case cg::Token::Type::STRING: std::cout << "\033[1;33m"; break;
-		case cg::Token::Type::KEYWORD: std::cout << "\033[1;35m"; break;
-		default: break;
-		}
-		std::cout << m_tokenArray[m_tokenIndex].value << "\033[0m" << std::endl;
-
 		m_currentToken = m_tokenArray[m_tokenIndex];
 	}
 
@@ -251,6 +276,7 @@ namespace cg {
 	ParseResult Parser::expr(u32 rbp) {
 		ParseResult result = {};
 
+		// 0. get the current token.
 		Token tok = m_currentToken;
 		advance();
 
@@ -281,11 +307,22 @@ namespace cg {
 			return result.Success(m_SyntaxTree.StrNode(tok));
 
 		}
+		else if (tok.type == Token::Type::IDENTIFIER) {
+			return result.Success(m_SyntaxTree.VarAccessNode(tok));
+		}
 		else if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::NOT })) {
 			u32 operand = result.Register(expr());
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.UnaryOpNode(tok, operand));
 
+		}
+		else if (tok.type == Token::Type::LPARENTH) {
+			u32 _expr = result.Register(expr());
+			if (m_currentToken.type == Token::Type::RPARENTH) {
+				advance();
+				return result.Success(_expr);
+			}
+			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
 		}
 
 		// Make error
@@ -306,8 +343,37 @@ namespace cg {
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
 
 		}
+		else if (tok.type == Token::Type::LPARENTH) {
+			u32 start = 0;
+			u32 count = 0;
+			std::vector<u32> args;
 
-		return result.Success(lhs);
+			if (m_currentToken.type != Token::Type::RPARENTH) {
+				args.push_back(result.Register(expr()));
+				if (result.err) return result;
+
+				while (m_currentToken.type == Token::Type::COMMA) {
+					advance();
+
+					args.push_back(result.Register(expr()));
+					if (result.err) return result;
+				}
+			}
+
+			if (m_currentToken.type == Token::Type::RPARENTH) {
+				advance();
+
+				// push args into args vector in a contigueous fashion
+				start = m_SyntaxTree.m_args.size();
+				count = args.size();
+				for (u64 i = 0; i < args.size(); i++) m_SyntaxTree.m_args.push_back(args[i]);
+
+				return result.Success(m_SyntaxTree.CallNode(lhs, start, count));
+			}
+			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
+		}
+
+		return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected '=', '?', '||', '&&', '==', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '**', '!', '-', '.', '(', or '['" });
 	}
 
 } // cg

@@ -15,7 +15,7 @@ int main() {
     cg::Parser parser(result.tokenArray);
     auto [AST, err] = parser.parse();
 
-    std::cout << "\n" << AST.ToString(IN) << std::endl;
+    if (!err) std::cout << "\n" << AST.ToString(IN) << std::endl;
 
 
     return 0;
