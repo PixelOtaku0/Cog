@@ -1,11 +1,5 @@
 if 1 {
-    let a = 0;
-} elif 2 {
-    let b = 0;
-} elif 3 {
-    let c = 0;
-} elif 4 {
-    let d = 0;
+    return 1;
 } else {
-    let e = 0;
+    return 0;
 }

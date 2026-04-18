@@ -51,10 +51,12 @@ namespace cg {
 		struct Group { u32 start; u32 count; };
 		struct VarDeclare { u32 start; u32 count; };
 		struct IfStmt { u32 start; u32 count; u32 else_block; };
+		struct WhileStmt { u32 condition; u32 block; };
+		struct ReturnStmt { u32 expression; };
 		struct Block { u32 start; u32 count; };
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, IfStmt, Block> data;
+		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, IfStmt, WhileStmt, ReturnStmt, Block> data;
 
 	private:
 		friend class SyntaxTree;
@@ -88,6 +90,8 @@ namespace cg {
 
 		u32 VarDeclareNode(u32 start, u32 count);
 		u32 IfNode(u32 start, u32 count, u32 else_block);
+		u32 WhileNode(u32 condition, u32 block);
+		u32 ReturnNode(u32 expression);
 		u32 BlockNode(u32 start, u32 count);
 
 		str ToString(str& inputText);
@@ -133,6 +137,7 @@ namespace cg {
 		ParseResult stmt();
 		ParseResult expr_stmt();
 		ParseResult let_stmt();
+		ParseResult fndef_stmt();
 		ParseResult if_stmt();
 		ParseResult for_stmt();
 		ParseResult while_stmt();

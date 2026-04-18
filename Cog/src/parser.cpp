@@ -230,6 +230,38 @@ namespace cg {
 
 		return index;
 	}
+	u32 SyntaxTree::WhileNode(u32 condition, u32 block) {
+		u32 index = m_nodes.size();
+		Node::WhileStmt whileStmt = { condition, block };
+
+		Node node = {};
+		node.type = Node::Type::WhileNode;
+		node.data = whileStmt;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[condition].op_tok;
+		dbg.pos = { m_debugInfo[condition].pos.start, m_debugInfo[block].pos.end, m_debugInfo[condition].pos.col, m_debugInfo[condition].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::ReturnNode(u32 expression) {
+		u32 index = m_nodes.size();
+		Node::ReturnStmt returnStmt = { expression };
+
+		Node node = {};
+		node.type = Node::Type::ReturnNode;
+		node.data = returnStmt;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[expression].op_tok;
+		dbg.pos = m_debugInfo[expression].pos;
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
 	u32 SyntaxTree::BlockNode(u32 start, u32 count) {
 		u32 index = m_nodes.size();
 		Node::Block block = { start, count };
@@ -377,6 +409,18 @@ namespace cg {
 				ss << getIndent(indent) << "Else Block:\n";
 				ss << NodeDump(d.else_block, inputText, indent + 1);
 			}
+		}
+		else if (std::holds_alternative<Node::WhileStmt>(n.data)) {
+			auto& d = std::get<Node::WhileStmt>(n.data);
+
+			// diplay "statements"
+			ss << NodeDump(d.block, inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::ReturnStmt>(n.data)) {
+			auto& d = std::get<Node::ReturnStmt>(n.data);
+
+			// diplay "statements"
+			ss << NodeDump(d.expression, inputText, indent + 1);
 		}
 
 		// 4. return the stream as a string
@@ -640,7 +684,11 @@ namespace cg {
 
 		// check for a keyword
 		if (m_currentToken.matches(Token::Type::KEYWORD, "let")) return let_stmt();
+		// if (m_currentToken.matches(Token::Type::KEYWORD, "fn")) return fndef_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "if")) return if_stmt();
+		// if (m_currentToken.matches(Token::Type::KEYWORD, "for")) return for_stmt();
+		if (m_currentToken.matches(Token::Type::KEYWORD, "while")) return while_stmt();
+		if (m_currentToken.matches(Token::Type::KEYWORD, "return")) return return_stmt();
 
 		// check for block
 		if (m_currentToken.type == Token::Type::LCURL) return block();
@@ -661,6 +709,10 @@ namespace cg {
 			return result.Success(_expr);
 		}
 		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
+	}
+	ParseResult Parser::fndef_stmt() {
+		ParseResult result = {};
+		return result;
 	}
 	ParseResult Parser::let_stmt() {
 		ParseResult result = {};
@@ -730,15 +782,38 @@ namespace cg {
 	}
 	ParseResult Parser::for_stmt() {
 		ParseResult result = {};
+		advance();
+
+
 		return result;
 	}
 	ParseResult Parser::while_stmt() {
 		ParseResult result = {};
-		return result;
+		advance();
+
+		// get the condition and the body
+		u32 condition = result.Register(expr());
+		if (result.err) return result;
+		u32 _block = result.Register(block());
+		if (result.err) return result;
+
+		// create while statement node
+		return result.Success(m_SyntaxTree.WhileNode(condition, _block));
 	}
 	ParseResult Parser::return_stmt() {
 		ParseResult result = {};
-		return result;
+		advance();
+
+		// 1. get the expression
+		u32 _expr = result.Register(expr());
+		if (result.err) return result;
+
+		// 2. check for a semi-colon
+		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			advance();
+			return result.Success(m_SyntaxTree.ReturnNode(_expr));
+		}
+		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
 	}
 	ParseResult Parser::block() {
 		ParseResult result = {};
