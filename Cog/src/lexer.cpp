@@ -5,6 +5,7 @@ namespace cg {
 
 	// Keywords
 	const std::array<str, KeywordCount> KEYWORDS = {
+		"let",
 		"if",
 		"elif",
 		"else",

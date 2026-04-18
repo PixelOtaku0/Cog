@@ -47,9 +47,12 @@ namespace cg {
 		struct Ternary { u32 condition; u32 then_expr; u32 else_expr; };
 		struct GetItem { u32 target; u32 index; };
 		struct Group { u32 start; u32 count; };
+		struct VarDeclare { u32 start; u32 count; };
+		struct IfStmt { u32 start; u32 count; u32 else_block; };
+		struct Block { u32 start; u32 count; };
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group> data;
+		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, IfStmt, Block> data;
 
 	private:
 		friend class SyntaxTree;
@@ -80,6 +83,10 @@ namespace cg {
 		u32 TernaryOpNode(u32 condition, u32 then_expr, u32 else_expr);
 		u32 GetItemNode(u32 target, u32 idx);
 		u32 GroupItemNode(u32 start, u32 count);
+
+		u32 VarDeclareNode(u32 start, u32 count);
+		u32 IfNode(u32 start, u32 count, u32 else_block);
+		u32 BlockNode(u32 start, u32 count);
 
 		str ToString(str& inputText);
 		str NodeDump(u32 index, str& inputText, u32 indent = 0);
@@ -128,7 +135,7 @@ namespace cg {
 		ParseResult for_stmt();
 		ParseResult while_stmt();
 		ParseResult return_stmt();
-		ParseResult block_stmt();
+		ParseResult block();
 
 	private:
 		i32 m_tokenIndex = -1;

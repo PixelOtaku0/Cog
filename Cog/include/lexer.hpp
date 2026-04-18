@@ -6,7 +6,7 @@
 namespace cg {
 
     // The keywords in the language.
-    constexpr u64 KeywordCount = 11;
+    constexpr u64 KeywordCount = 12;
     extern const std::array<str, KeywordCount> KEYWORDS;
 
 	// A reference to a part of 'CoG' code.

@@ -3,6 +3,8 @@
 
 namespace cg {
 
+#pragma region Nodes
+
 	// Node
 	str Node::TypeToStr(Type type) {
 
@@ -29,7 +31,6 @@ namespace cg {
 		ASSERT(0, "Invalid Node Type!!!");
 		return "";
 	}
-
 
 	// SyntaxTree
 	u32 SyntaxTree::NilNode() {
@@ -197,6 +198,54 @@ namespace cg {
 		return index;
 	}
 
+	u32 SyntaxTree::VarDeclareNode(u32 start, u32 count) {
+		u32 index = m_nodes.size();
+		Node::VarDeclare decl = { start, count };
+
+		Node node = {};
+		node.type = Node::Type::VarDeclareNode;
+		node.data = decl;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::IfNode(u32 start, u32 count, u32 else_block) {
+		u32 index = m_nodes.size();
+		Node::IfStmt if_stmt = { start, count, else_block };
+
+		Node node = {};
+		node.type = Node::Type::IfNode;
+		node.data = if_stmt;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[else_block].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::BlockNode(u32 start, u32 count) {
+		u32 index = m_nodes.size();
+		Node::Block block = { start, count };
+
+		Node node = {};
+		node.type = Node::Type::BlockNode;
+		node.data = block;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
 
 	str SyntaxTree::ToString(str& inputText) {
 		return NodeDump(m_root, inputText, 0);
@@ -246,61 +295,93 @@ namespace cg {
 			auto& d = std::get<Node::Assignment>(n.data);
 
 			// display "variable"
-			ss << getIndent(indent + 1) << "Variable:\n";
-			ss << NodeDump(d.target, inputText, indent + 2);
+			ss << getIndent(indent) << "Variable:\n";
+			ss << NodeDump(d.target, inputText, indent + 1);
 
 			// display "expression"
-			ss << getIndent(indent + 1) << "Expression:\n";
-			ss << NodeDump(d.expression, inputText, indent + 2);
+			ss << getIndent(indent) << "Expression:\n";
+			ss << NodeDump(d.expression, inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::Ternary>(n.data)) {
 			auto& d = std::get<Node::Ternary>(n.data);
 
 			// display "then expression"
-			ss << getIndent(indent + 1) << "Then Expression:\n";
-			ss << NodeDump(d.then_expr, inputText, indent + 2);
+			ss << getIndent(indent) << "Then Expression:\n";
+			ss << NodeDump(d.then_expr, inputText, indent + 1);
 
 			// display "else expression"
-			ss << getIndent(indent + 1) << "Else Expression:\n";
-			ss << NodeDump(d.else_expr, inputText, indent + 2);
+			ss << getIndent(indent) << "Else Expression:\n";
+			ss << NodeDump(d.else_expr, inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::Call>(n.data)) {
 			auto& d = std::get<Node::Call>(n.data);
 
 			// display "callee"
-			ss << getIndent(indent + 1) << "Callee:\n";
-			ss << NodeDump(d.callee, inputText, indent + 2);
+			ss << getIndent(indent) << "Callee:\n";
+			ss << NodeDump(d.callee, inputText, indent + 1);
 
 			// diplay "args"
-			ss << getIndent(indent + 1) << "Args [\033[1;36m" << d.count << "\033[0m]\n";
-			for (u64 i = 0; i < d.count; i++) {
-				this;
-				ss << NodeDump(m_args[d.start + i], inputText, indent + 2);
-			}
+			ss << getIndent(indent) << "Args [\033[1;36m" << d.count << "\033[0m]:\n";
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::GetItem>(n.data)) {
 			auto& d = std::get<Node::GetItem>(n.data);
 
 			// display "index"
-			ss << getIndent(indent + 1) << "Index:\n";
-			ss << NodeDump(d.index, inputText, indent + 2);
+			ss << getIndent(indent) << "Index:\n";
+			ss << NodeDump(d.index, inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::Group>(n.data)) {
 			auto& d = std::get<Node::Group>(n.data);
 
 			// diplay "group"
-			ss << getIndent(indent + 1) << "Group [\033[1;36m" << d.count << "\033[0m]\n";
+			ss << getIndent(indent) << "Group [\033[1;36m" << d.count << "\033[0m]:\n";
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::VarDeclare>(n.data)) {
+			auto& d = std::get<Node::VarDeclare>(n.data);
+
+			// display "let statement"
+			ss << getIndent(indent) << "Let Statement:\n";
+
+			// diplay "declarations"
+			ss << getIndent(indent) << "Variable Declarations [\033[1;36m" << d.count << "\033[0m]:\n";
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::Block>(n.data)) {
+			auto& d = std::get<Node::Block>(n.data);
+
+			// diplay "statements"
+			ss << getIndent(indent) << "Statements [\033[1;36m" << d.count << "\033[0m]:\n";
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::IfStmt>(n.data)) {
+			auto& d = std::get<Node::IfStmt>(n.data);
+
+			// display "let statement"
+			ss << getIndent(indent) << "If Statement:\n";
+
+			// diplay "if and elif" blocks
 			for (u64 i = 0; i < d.count; i++) {
-				this;
-				ss << NodeDump(m_args[d.start + i], inputText, indent + 2);
+				if ((i % 2 + 1) == 0) {
+					if (i == 1) {
+						ss << getIndent(indent) << "If Block\n";
+					}
+					else {
+						ss << getIndent(indent) << "Else If Block\n";
+					}
+					ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+				}
 			}
+			ss << getIndent(indent) << "Else Block\n";
+			ss << NodeDump(d.else_block, inputText, indent + 1);
 		}
 
 		// 4. return the stream as a string
 		return ss.str();
 	}
 
-
+#pragma endregion Nodes
 
 	// Parse Result
 	u32 ParseResult::Register(ParseResult r) {
@@ -323,6 +404,7 @@ namespace cg {
 
 	// Parser
 	Parser::Parser(std::vector<Token> tokenArray) : m_tokenArray(tokenArray) {
+		ASSERT((!m_tokenArray.empty()), "tokenArray is empty!!!");
 		advance();
 	}
 
@@ -348,6 +430,8 @@ namespace cg {
 		if (m_tokenIndex < static_cast<i64>(m_tokenArray.size())) m_tokenIndex += 1;
 		m_currentToken = m_tokenArray[m_tokenIndex];
 	}
+
+#pragma region ExpressionParser
 
 	u32 Parser::lbp(Token tok) {
 		u32 result = 0;
@@ -483,7 +567,7 @@ namespace cg {
 
 		}
 		else if (tok.type == Token::Type::EQ) {
-			u32 rhs = result.Register(expr());
+			u32 rhs = result.Register(expr(lbp(tok) - 1));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.VarAssignNode(lhs, rhs));
 
@@ -545,10 +629,21 @@ namespace cg {
 		return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an operator e.g. '=', '?', '||', '&&', '==', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '**', '!', '-', '.', '(', or '['" });
 	}
 
+#pragma endregion ExpressionParser
+
+#pragma region StatementParser
 
 	ParseResult Parser::stmt() {
 		ParseResult result = {};
 
+		// check for a keyword
+		if (m_currentToken.matches(Token::Type::KEYWORD, "let")) return let_stmt();
+		if (m_currentToken.matches(Token::Type::KEYWORD, "if")) return if_stmt();
+
+		// check for block
+		if (m_currentToken.type == Token::Type::LCURL) return block();
+
+		// if the expression does not begin with a keyword.
 		return expr_stmt();
 	}
 	ParseResult Parser::expr_stmt() {
@@ -567,11 +662,64 @@ namespace cg {
 	}
 	ParseResult Parser::let_stmt() {
 		ParseResult result = {};
-		return result;
+		advance();
+
+		std::vector<u32> declarations;
+
+		// 1. get the first declaration (this should be guaranteed after the 'let' keyword)
+		declarations.push_back(result.Register(expr()));
+		if (result.err) return result;
+
+		// 2. get the other declarations
+		while (m_currentToken.type == Token::Type::COMMA) {
+			advance();
+			declarations.push_back(result.Register(expr()));
+			if (result.err) return result;
+		}
+
+		// 3. check for a semi-colon
+		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			advance();
+
+			u32 start = m_SyntaxTree.m_args.size();
+			u32 count = declarations.size();
+			for (u64 i = 0; i < declarations.size(); i++) m_SyntaxTree.m_args.push_back(declarations[i]);
+
+			return result.Success(m_SyntaxTree.VarDeclareNode(start, count));
+		}
+		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
 	}
 	ParseResult Parser::if_stmt() {
 		ParseResult result = {};
-		return result;
+		advance();
+
+		std::vector<u32> case_and_block;
+
+		// get the "if" case and block pair
+		case_and_block.push_back(result.Register(expr()));	// if-case
+		if (result.err) return result;
+		case_and_block.push_back(result.Register(block()));	// if-expression
+		if (result.err) return result;
+
+		// get the "else if" case and block pairs
+		while (m_currentToken.matches(Token::Type::KEYWORD, "elif")) {
+			advance();
+
+			case_and_block.push_back(result.Register(expr()));	// elif-case
+			if (result.err) return result;
+			case_and_block.push_back(result.Register(block()));	// elif-expression
+			if (result.err) return result;
+		}
+
+		// get the "else" block
+		u32 _else_block = result.Register(block());
+		if (result.err) return result;
+
+		u32 start = m_SyntaxTree.m_args.size();
+		u32 count = case_and_block.size();
+		for (u64 i = 0; i < case_and_block.size(); i++) m_SyntaxTree.m_args.push_back(case_and_block[i]);
+
+		return result.Success(m_SyntaxTree.IfNode(start, count, _else_block));
 	}
 	ParseResult Parser::for_stmt() {
 		ParseResult result = {};
@@ -585,8 +733,31 @@ namespace cg {
 		ParseResult result = {};
 		return result;
 	}
-	ParseResult Parser::block_stmt() {
+	ParseResult Parser::block() {
 		ParseResult result = {};
-		return result;
+		advance();
+
+		std::vector<u32> statements;
+
+		// 1. collect statements within '{' and '}'
+		while (m_currentToken.type != Token::Type::RCURL) {
+			statements.push_back(result.Register(stmt()));
+			if (result.err) return result;
+		}
+
+		// 2. make block
+		if (m_currentToken.type == Token::Type::RCURL) {
+			advance();
+
+			u32 start = m_SyntaxTree.m_args.size();
+			u32 count = statements.size();
+			for (u64 i = 0; i < statements.size(); i++) m_SyntaxTree.m_args.push_back(statements[i]);
+
+			return result.Success(m_SyntaxTree.BlockNode(start, count));
+		}
+		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected '}'" });
 	}
+
+#pragma endregion StatementParser
+
 } // cg
