@@ -214,6 +214,22 @@ namespace cg {
 
 		return index;
 	}
+	u32 SyntaxTree::FnDefNode(u32 target, u32 start, u32 count, u32 block) {
+		u32 index = m_nodes.size();
+		Node::FnDef fnDef = { target, start, count, block };
+
+		Node node = {};
+		node.type = Node::Type::FnDefNode;
+		node.data = fnDef;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.op_tok = m_debugInfo[target].op_tok;
+		dbg.pos = { m_debugInfo[target].pos.start, m_debugInfo[block].pos.end, m_debugInfo[target].pos.col, m_debugInfo[target].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
 	u32 SyntaxTree::IfNode(u32 start, u32 count, u32 else_block) {
 		u32 index = m_nodes.size();
 		Node::IfStmt if_stmt = { start, count, else_block };
@@ -421,6 +437,21 @@ namespace cg {
 
 			// diplay "statements"
 			ss << NodeDump(d.expression, inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::FnDef>(n.data)) {
+			auto& d = std::get<Node::FnDef>(n.data);
+
+			// display "function name"
+			ss << getIndent(indent) << "Target:\n";
+			ss << NodeDump(d.target, inputText, indent + 1);
+
+			// diplay "args"
+			ss << getIndent(indent) << "Args [\033[1;36m" << d.count << "\033[0m]:\n";
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+
+			// display "function body"
+			ss << getIndent(indent) << "Block:\n";
+			ss << NodeDump(d.block, inputText, indent + 1);
 		}
 
 		// 4. return the stream as a string
@@ -637,9 +668,9 @@ namespace cg {
 			if (result.err) return result;
 
 			if (m_currentToken.type == Token::Type::RSQUARE) {
+				advance();
 				return result.Success(m_SyntaxTree.GetItemNode(lhs, idx));
 			}
-
 			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ']'" });
 		}
 		else if (tok.type == Token::Type::LPARENTH) {
@@ -684,7 +715,7 @@ namespace cg {
 
 		// check for a keyword
 		if (m_currentToken.matches(Token::Type::KEYWORD, "let")) return let_stmt();
-		// if (m_currentToken.matches(Token::Type::KEYWORD, "fn")) return fndef_stmt();
+		if (m_currentToken.matches(Token::Type::KEYWORD, "fn")) return fndef_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "if")) return if_stmt();
 		// if (m_currentToken.matches(Token::Type::KEYWORD, "for")) return for_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "while")) return while_stmt();
@@ -712,6 +743,43 @@ namespace cg {
 	}
 	ParseResult Parser::fndef_stmt() {
 		ParseResult result = {};
+		advance();
+
+		// 1. get the identifier
+		if (m_currentToken.type != Token::Type::IDENTIFIER) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an IDENTIFIER" });
+		Token name = m_currentToken;
+		advance();
+
+		// 2. get the parameters
+		if (m_currentToken.type != Token::Type::LPARENTH) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected '('" });
+		advance();
+
+		std::vector<Token> parameters;
+		if (m_currentToken.type == Token::Type::IDENTIFIER) {
+			parameters.push_back(m_currentToken);
+			advance();
+
+			while (m_currentToken.type == Token::Type::COMMA) {
+				advance();
+
+				if (m_currentToken.type == Token::Type::IDENTIFIER) {
+					parameters.push_back(m_currentToken);
+					advance();
+				}
+				else {
+					return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an IDENTIFIER" });
+				}
+			}
+		}
+
+		if (m_currentToken.type != Token::Type::RPARENTH) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
+		advance();
+
+		// 3. get the function body
+		u32 body = result.Register(block());
+		if (result.err) return result;
+
+		// 4. make the function definition node.
 		return result;
 	}
 	ParseResult Parser::let_stmt() {
