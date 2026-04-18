@@ -225,7 +225,7 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
-		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[else_block].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[(else_block != NodeNull) ? else_block : m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -345,7 +345,6 @@ namespace cg {
 			ss << getIndent(indent) << "Let Statement:\n";
 
 			// diplay "declarations"
-			ss << getIndent(indent) << "Variable Declarations [\033[1;36m" << d.count << "\033[0m]:\n";
 			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::Block>(n.data)) {
@@ -358,23 +357,26 @@ namespace cg {
 		else if (std::holds_alternative<Node::IfStmt>(n.data)) {
 			auto& d = std::get<Node::IfStmt>(n.data);
 
-			// display "let statement"
-			ss << getIndent(indent) << "If Statement:\n";
-
 			// diplay "if and elif" blocks
 			for (u64 i = 0; i < d.count; i++) {
-				if ((i % 2 + 1) == 0) {
+
+				// rememer, the cases and blocks are stored contiguously like so "..., case1, block1, case2, block2, caseN, blockN, ..." for the if and elif statements.
+				if ((i % 2) == 1) {
 					if (i == 1) {
 						ss << getIndent(indent) << "If Block\n";
 					}
 					else {
-						ss << getIndent(indent) << "Else If Block\n";
+						ss << getIndent(indent) << "Else If Block:\n";
 					}
 					ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
 				}
 			}
-			ss << getIndent(indent) << "Else Block\n";
-			ss << NodeDump(d.else_block, inputText, indent + 1);
+
+			// display "else" block (if it exists)
+			if (d.else_block != NodeNull) {
+				ss << getIndent(indent) << "Else Block:\n";
+				ss << NodeDump(d.else_block, inputText, indent + 1);
+			}
 		}
 
 		// 4. return the stream as a string
@@ -427,7 +429,7 @@ namespace cg {
 	}
 
 	void Parser::advance() {
-		if (m_tokenIndex < static_cast<i64>(m_tokenArray.size())) m_tokenIndex += 1;
+		if (m_tokenIndex < static_cast<i64>(m_tokenArray.size() - 1)) m_tokenIndex += 1;
 		m_currentToken = m_tokenArray[m_tokenIndex];
 	}
 
@@ -712,8 +714,13 @@ namespace cg {
 		}
 
 		// get the "else" block
-		u32 _else_block = result.Register(block());
-		if (result.err) return result;
+		u32 _else_block = NodeNull;
+		if (m_currentToken.matches(Token::Type::KEYWORD, "else")) {
+			advance();
+
+			_else_block = result.Register(block());
+			if (result.err) return result;
+		}
 
 		u32 start = m_SyntaxTree.m_args.size();
 		u32 count = case_and_block.size();

@@ -6,6 +6,8 @@
 
 namespace cg {
 
+	constexpr u32 NodeNull = 0xFFFFFFFF;
+
 	class SyntaxTree;
 
 	// A single part of the Abstract Syntax tree
