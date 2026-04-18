@@ -33,6 +33,9 @@ namespace cg {
 	}
 
 	// SyntaxTree
+	SyntaxTree::SyntaxTree(std::vector<Token>& tokens)
+		: m_tokens(tokens) {}
+
 	u32 SyntaxTree::NilNode() {
 		u32 index = m_nodes.size();
 
@@ -128,7 +131,7 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = m_debugInfo[callee].op_tok;
-		dbg.pos = { m_debugInfo[callee].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[callee].pos.col, m_debugInfo[callee].pos.line };
+		dbg.pos = { m_debugInfo[callee].pos.start, m_debugInfo[m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[callee].pos.col, m_debugInfo[callee].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -191,8 +194,8 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
-		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		dbg.op_tok = m_debugInfo[m_nodeIndices[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -208,8 +211,8 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
-		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		dbg.op_tok = m_debugInfo[m_nodeIndices[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -240,8 +243,8 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
-		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[(else_block != NodeNull) ? else_block : m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		dbg.op_tok = m_debugInfo[m_nodeIndices[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[(else_block != NodeNull) ? else_block : m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -288,8 +291,8 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[m_args[start]].op_tok;
-		dbg.pos = { m_debugInfo[m_args[start]].pos.start, m_debugInfo[m_args[start + count - 1]].pos.end, m_debugInfo[m_args[start]].pos.col, m_debugInfo[m_args[start]].pos.line };
+		dbg.op_tok = m_debugInfo[m_nodeIndices[start]].op_tok;
+		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -370,7 +373,7 @@ namespace cg {
 
 			// diplay "args"
 			ss << getIndent(indent) << "Args [\033[1;36m" << d.count << "\033[0m]:\n";
-			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::GetItem>(n.data)) {
 			auto& d = std::get<Node::GetItem>(n.data);
@@ -384,7 +387,7 @@ namespace cg {
 
 			// diplay "group"
 			ss << getIndent(indent) << "Group [\033[1;36m" << d.count << "\033[0m]:\n";
-			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::VarDeclare>(n.data)) {
 			auto& d = std::get<Node::VarDeclare>(n.data);
@@ -393,14 +396,14 @@ namespace cg {
 			ss << getIndent(indent) << "Let Statement:\n";
 
 			// diplay "declarations"
-			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::Block>(n.data)) {
 			auto& d = std::get<Node::Block>(n.data);
 
 			// diplay "statements"
 			ss << getIndent(indent) << "Statements [\033[1;36m" << d.count << "\033[0m]:\n";
-			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::IfStmt>(n.data)) {
 			auto& d = std::get<Node::IfStmt>(n.data);
@@ -416,7 +419,7 @@ namespace cg {
 					else {
 						ss << getIndent(indent) << "Else If Block:\n";
 					}
-					ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+					ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 				}
 			}
 
@@ -447,7 +450,7 @@ namespace cg {
 
 			// diplay "args"
 			ss << getIndent(indent) << "Args [\033[1;36m" << d.count << "\033[0m]:\n";
-			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_args[d.start + i], inputText, indent + 1);
+			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 
 			// display "function body"
 			ss << getIndent(indent) << "Block:\n";
@@ -480,7 +483,7 @@ namespace cg {
 
 
 	// Parser
-	Parser::Parser(std::vector<Token> tokenArray) : m_tokenArray(tokenArray) {
+	Parser::Parser(std::vector<Token> tokenArray) : m_tokenArray(tokenArray), m_SyntaxTree({tokenArray}) {
 		ASSERT((!m_tokenArray.empty()), "tokenArray is empty!!!");
 		advance();
 	}
@@ -498,7 +501,7 @@ namespace cg {
 			std::cout << Node::TypeToStr(n.type) << std::endl;
 		}
 
-		if (result.err) return std::pair<SyntaxTree, Err>({}, result.err);
+		if (result.err) return std::pair<SyntaxTree, Err>(m_SyntaxTree, result.err);
 		m_SyntaxTree.m_root = result.node;
 		return std::pair<SyntaxTree, Err>(m_SyntaxTree, {});
 	}
@@ -610,9 +613,9 @@ namespace cg {
 				advance();
 
 				// push args into args vector in a contigueous fashion
-				start = m_SyntaxTree.m_args.size();
+				start = m_SyntaxTree.m_nodeIndices.size();
 				count = args.size();
-				for (u64 i = 0; i < args.size(); i++) m_SyntaxTree.m_args.push_back(args[i]);
+				for (u64 i = 0; i < args.size(); i++) m_SyntaxTree.m_nodeIndices.push_back(args[i]);
 
 				return result.Success(m_SyntaxTree.GroupItemNode(start, count));
 			}
@@ -694,9 +697,9 @@ namespace cg {
 				advance();
 
 				// push args into args vector in a contigueous fashion
-				start = m_SyntaxTree.m_args.size();
+				start = m_SyntaxTree.m_nodeIndices.size();
 				count = args.size();
-				for (u64 i = 0; i < args.size(); i++) m_SyntaxTree.m_args.push_back(args[i]);
+				for (u64 i = 0; i < args.size(); i++) m_SyntaxTree.m_nodeIndices.push_back(args[i]);
 
 				return result.Success(m_SyntaxTree.CallNode(lhs, start, count));
 			}
@@ -747,23 +750,23 @@ namespace cg {
 
 		// 1. get the identifier
 		if (m_currentToken.type != Token::Type::IDENTIFIER) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an IDENTIFIER" });
-		Token name = m_currentToken;
+		u32 target = m_tokenIndex;
 		advance();
 
 		// 2. get the parameters
 		if (m_currentToken.type != Token::Type::LPARENTH) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected '('" });
 		advance();
 
-		std::vector<Token> parameters;
+		std::vector<u32> parameters;
 		if (m_currentToken.type == Token::Type::IDENTIFIER) {
-			parameters.push_back(m_currentToken);
+			parameters.push_back(m_tokenIndex);
 			advance();
 
 			while (m_currentToken.type == Token::Type::COMMA) {
 				advance();
 
 				if (m_currentToken.type == Token::Type::IDENTIFIER) {
-					parameters.push_back(m_currentToken);
+					parameters.push_back(m_tokenIndex);
 					advance();
 				}
 				else {
@@ -779,8 +782,11 @@ namespace cg {
 		u32 body = result.Register(block());
 		if (result.err) return result;
 
-		// 4. make the function definition node.
-		return result;
+		u32 start = m_SyntaxTree.m_identifierIndices.size();
+		u32 count = parameters.size();
+		for (u64 i = 0; i < parameters.size(); i++) m_SyntaxTree.m_identifierIndices.push_back(parameters[i]);
+
+		return result.Success(m_SyntaxTree.FnDefNode(target, start, count, body));
 	}
 	ParseResult Parser::let_stmt() {
 		ParseResult result = {};
@@ -803,9 +809,9 @@ namespace cg {
 		if (m_currentToken.type == Token::Type::SEMICOLON) {
 			advance();
 
-			u32 start = m_SyntaxTree.m_args.size();
+			u32 start = m_SyntaxTree.m_nodeIndices.size();
 			u32 count = declarations.size();
-			for (u64 i = 0; i < declarations.size(); i++) m_SyntaxTree.m_args.push_back(declarations[i]);
+			for (u64 i = 0; i < declarations.size(); i++) m_SyntaxTree.m_nodeIndices.push_back(declarations[i]);
 
 			return result.Success(m_SyntaxTree.VarDeclareNode(start, count));
 		}
@@ -842,9 +848,9 @@ namespace cg {
 			if (result.err) return result;
 		}
 
-		u32 start = m_SyntaxTree.m_args.size();
+		u32 start = m_SyntaxTree.m_nodeIndices.size();
 		u32 count = case_and_block.size();
-		for (u64 i = 0; i < case_and_block.size(); i++) m_SyntaxTree.m_args.push_back(case_and_block[i]);
+		for (u64 i = 0; i < case_and_block.size(); i++) m_SyntaxTree.m_nodeIndices.push_back(case_and_block[i]);
 
 		return result.Success(m_SyntaxTree.IfNode(start, count, _else_block));
 	}
@@ -899,9 +905,9 @@ namespace cg {
 		if (m_currentToken.type == Token::Type::RCURL) {
 			advance();
 
-			u32 start = m_SyntaxTree.m_args.size();
+			u32 start = m_SyntaxTree.m_nodeIndices.size();
 			u32 count = statements.size();
-			for (u64 i = 0; i < statements.size(); i++) m_SyntaxTree.m_args.push_back(statements[i]);
+			for (u64 i = 0; i < statements.size(); i++) m_SyntaxTree.m_nodeIndices.push_back(statements[i]);
 
 			return result.Success(m_SyntaxTree.BlockNode(start, count));
 		}

@@ -68,7 +68,8 @@ namespace cg {
 	// A tree made up of nodes
 	class SyntaxTree {
 	public:
-		SyntaxTree() = default;
+		SyntaxTree() = delete;
+		SyntaxTree(std::vector<Token>& tokens);
 
 		// Debug information
 		struct DBG {
@@ -102,7 +103,9 @@ namespace cg {
 		u32 m_root = 0;
 		std::vector<DBG> m_debugInfo;
 		std::vector<Node> m_nodes;
-		std::vector<u32> m_args;
+		std::vector<u32> m_nodeIndices;
+		std::vector<u32> m_identifierIndices;
+		std::vector<Token>& m_tokens;
 	};
 
 
@@ -151,7 +154,7 @@ namespace cg {
 		Token m_currentToken = {};
 		std::vector<Token> m_tokenArray;
 
-		SyntaxTree m_SyntaxTree = {};
+		SyntaxTree m_SyntaxTree;
 	};
 
 } // cg
