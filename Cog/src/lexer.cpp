@@ -22,7 +22,7 @@ namespace cg {
 	const std::unordered_map<str, Token::Type> literalTypes = {
 			{ "nil", Token::Type::NIL },
 			{ "true", Token::Type::TRUE },
-			{ "false", Token::Type::FALSE },
+			{ "false", Token::Type::FALSE }
 	};
 
 	// Position
@@ -349,7 +349,6 @@ namespace cg {
 			tok.type = Token::Type::IDENTIFIER;
 		}
 
-		tok.type = (contains(tok.value, KEYWORDS)) ? Token::Type::KEYWORD : Token::Type::IDENTIFIER;
 		tok.position = m_pos.copy();
 
 		return tok;

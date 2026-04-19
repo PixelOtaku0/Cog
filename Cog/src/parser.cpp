@@ -10,6 +10,7 @@ namespace cg {
 
 		switch (type) {
 		case Type::NilNode: return "NilNode"; break;
+		case Type::BoolNode: return "BoolNode"; break;
 		case Type::NumNode: return "NumNode"; break;
 		case Type::StrNode: return "StrNode"; break;
 		case Type::UnaryOpNode: return "UnaryOpNode"; break;
@@ -43,6 +44,21 @@ namespace cg {
 
 		Node node = {};
 		node.type = Node::Type::NilNode;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		dbg.pos = { 0, 0, 0, 1 };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::BoolNode(bool value) {
+		u32 index = m_nodes.size();
+		Node::Bool boolean = { value };
+
+		Node node = {};
+		node.type = Node::Type::BoolNode;
+		node.data = boolean;
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
@@ -357,7 +373,11 @@ namespace cg {
 
 
 		// 3. display "Children"
-		if (std::holds_alternative<Node::UnaryOp>(n.data)) {
+		if (std::holds_alternative<Node::Bool>(n.data)) {
+			auto& d = std::get<Node::Bool>(n.data);
+			ss << getIndent(indent + 1) << (d.value ? "\033[1;32mTRUE\033[0m\n" : "\033[31mFALSE\033[0m\n");
+		}
+		else if (std::holds_alternative<Node::UnaryOp>(n.data)) {
 			auto& d = std::get<Node::UnaryOp>(n.data);
 			ss << NodeDump(d.operand, inputText, indent + 1);
 		}
@@ -467,7 +487,7 @@ namespace cg {
 
 			// display "condition"
 			ss << getIndent(indent + 1) << "Case:\n";
-			ss << NodeDump(d.body, inputText, indent + 1);
+			ss << NodeDump(d.condition, inputText, indent + 1);
 
 			// diplay "statements"
 			ss << getIndent(indent + 1) << "Body:\n";
@@ -693,6 +713,15 @@ namespace cg {
 		else if (tok.type == Token::Type::STRING) {
 			return result.Success(m_SyntaxTree.StrNode(tok));
 
+		}
+		else if (tok.type == Token::Type::NIL) {
+			return result.Success(m_SyntaxTree.NilNode());
+		}
+		else if (tok.type == Token::Type::TRUE) {
+			return result.Success(m_SyntaxTree.BoolNode(true));
+		}
+		else if (tok.type == Token::Type::FALSE) {
+			return result.Success(m_SyntaxTree.BoolNode(false));
 		}
 		else if (tok.type == Token::Type::IDENTIFIER) {
 			return result.Success(m_SyntaxTree.VarAccessNode(tok));

@@ -18,6 +18,7 @@ namespace cg {
 
 			// Expressions
 			NilNode,
+			BoolNode,
 			NumNode,
 			StrNode,
 			UnaryOpNode,
@@ -43,6 +44,7 @@ namespace cg {
 		static str TypeToStr(Type type);
 
 		// Data storage layouts.
+		struct Bool { bool value; };
 		struct UnaryOp { u32 operand; };
 		struct BinaryOp { u32 left_operand; u32 right_operand; };
 		struct Call { u32 callee; u32 start; u32 count; };
@@ -59,7 +61,7 @@ namespace cg {
 		struct Block { u32 start; u32 count; };
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, FnDef, IfStmt, WhileStmt, ForStmt, ReturnStmt, Block> data;
+		std::variant<std::monostate, Bool, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, FnDef, IfStmt, WhileStmt, ForStmt, ReturnStmt, Block> data;
 
 	private:
 		friend class SyntaxTree;
@@ -81,6 +83,7 @@ namespace cg {
 
 		// Node Factory Methods
 		u32 NilNode();
+		u32 BoolNode(bool value);
 		u32 NumNode(Token tok);
 		u32 StrNode(Token tok);
 		u32 VarAccessNode(Token tok);
