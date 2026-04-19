@@ -518,26 +518,45 @@ namespace cg {
 	u32 Parser::lbp(Token tok) {
 		u32 result = 0;
 
+		i32 i = 10;
+
 		// TODO: add the binary operators
 		switch (tok.type) {
+
+		// Assignment Operator
 		case Token::Type::EQ:		result = 1; break;
+
+		// Ternary Operator
 		case Token::Type::QUERY:	result = 2; break;
+
+		// Logic Operators
+		case Token::Type::NOT:      result = 3; break;
 		case Token::Type::OR:		result = 3; break;
 		case Token::Type::AND:		result = 4; break;
+
+		// Comparison Operators
 		case Token::Type::EE:		result = 5; break;
 		case Token::Type::NE:		result = 5; break;
 		case Token::Type::GT:		result = 6; break;
 		case Token::Type::LT:		result = 6; break;
 		case Token::Type::GTE:		result = 6; break;
 		case Token::Type::LTE:		result = 6; break;
+
+		// Arithmatic Operators
 		case Token::Type::PLUS:		result = 7; break;
 		case Token::Type::MINUS:	result = 7; break;
 		case Token::Type::MUL:		result = 8; break;
 		case Token::Type::DIV:		result = 8; break;
 		case Token::Type::POW:		result = 8; break;
 		case Token::Type::MOD:		result = 9; break;
+
+		// Member Access (Can be parsed but is NOT implemented yet)
 		case Token::Type::DOT:		result = 10; break;
+
+		// Call
 		case Token::Type::LPARENTH: result = 10; break;
+
+		// GetItem
 		case Token::Type::LSQUARE:	result = 10; break;
 		}
 
