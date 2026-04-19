@@ -34,7 +34,7 @@ namespace cg {
 
 	// SyntaxTree
 	SyntaxTree::SyntaxTree(std::vector<Token>& tokens)
-		: m_tokens(tokens) {}
+		: m_tokenArray(tokens) {}
 
 	u32 SyntaxTree::NilNode() {
 		u32 index = m_nodes.size();
@@ -226,9 +226,11 @@ namespace cg {
 		node.data = fnDef;
 		m_nodes.push_back(node);
 
+		// remember, the target in this case is an identifier, not another node!
+
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[target].op_tok;
-		dbg.pos = { m_debugInfo[target].pos.start, m_debugInfo[block].pos.end, m_debugInfo[target].pos.col, m_debugInfo[target].pos.line };
+		dbg.op_tok = m_tokenArray[m_identifierIndices[target]];
+		dbg.pos = { m_tokenArray[m_identifierIndices[target]].position.start, m_debugInfo[block].pos.end, m_tokenArray[m_identifierIndices[target]].position.col, m_tokenArray[m_identifierIndices[target]].position.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -445,15 +447,15 @@ namespace cg {
 			auto& d = std::get<Node::FnDef>(n.data);
 
 			// display "function name"
-			ss << getIndent(indent) << "Target:\n";
-			ss << NodeDump(d.target, inputText, indent + 1);
+			ss << getIndent(indent) << "Target : \033[1;32m" << m_tokenArray[m_identifierIndices[d.target]].value << "\033[0m\n";
 
 			// diplay "args"
-			ss << getIndent(indent) << "Args [\033[1;36m" << d.count << "\033[0m]:\n";
-			for (u64 i = 0; i < d.count; i++) ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
+			ss << getIndent(indent) << "Args[\033[1;36m" << d.count << "\033[0m]: ";
+			for (u64 i = 0; i < d.count - 1; i++) ss << m_tokenArray[m_identifierIndices[d.start + i]].value << ", ";
+			ss << m_tokenArray[m_identifierIndices[d.start + d.count - 1]].value << "\n";
 
 			// display "function body"
-			ss << getIndent(indent) << "Block:\n";
+			ss << getIndent(indent) << "Block  :\n";
 			ss << NodeDump(d.block, inputText, indent + 1);
 		}
 
@@ -483,17 +485,19 @@ namespace cg {
 
 
 	// Parser
-	Parser::Parser(std::vector<Token> tokenArray) : m_tokenArray(tokenArray), m_SyntaxTree({tokenArray}) {
-		ASSERT((!m_tokenArray.empty()), "tokenArray is empty!!!");
+	Parser::Parser(SyntaxTree& tree) : m_SyntaxTree(tree) {
+		ASSERT((!m_SyntaxTree.m_tokenArray.empty()), "tokenArray is empty!!!");
 		advance();
 	}
 
-	std::pair<SyntaxTree, Err> Parser::parse() {
+	std::vector<Err> Parser::parse() {
 
 		ParseResult result = stmt();
+		std::vector<Err> errors;
 
 		if (result.err) {
-			std::cout << result.err.ToString() << std::endl;
+			errors.push_back(result.err);
+			return errors;
 		}
 
 		std::cout << "\nsyntax tree nodes:\n";
@@ -501,14 +505,12 @@ namespace cg {
 			std::cout << Node::TypeToStr(n.type) << std::endl;
 		}
 
-		if (result.err) return std::pair<SyntaxTree, Err>(m_SyntaxTree, result.err);
 		m_SyntaxTree.m_root = result.node;
-		return std::pair<SyntaxTree, Err>(m_SyntaxTree, {});
 	}
 
 	void Parser::advance() {
-		if (m_tokenIndex < static_cast<i64>(m_tokenArray.size() - 1)) m_tokenIndex += 1;
-		m_currentToken = m_tokenArray[m_tokenIndex];
+		if (m_tokenIndex < static_cast<i64>(m_SyntaxTree.m_tokenArray.size() - 1)) m_tokenIndex += 1;
+		m_currentToken = m_SyntaxTree.m_tokenArray[m_tokenIndex];
 	}
 
 #pragma region ExpressionParser
@@ -750,7 +752,8 @@ namespace cg {
 
 		// 1. get the identifier
 		if (m_currentToken.type != Token::Type::IDENTIFIER) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an IDENTIFIER" });
-		u32 target = m_tokenIndex;
+		u32 target = m_SyntaxTree.m_identifierIndices.size();
+		m_SyntaxTree.m_identifierIndices.push_back(m_tokenIndex);
 		advance();
 
 		// 2. get the parameters

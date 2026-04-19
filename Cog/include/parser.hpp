@@ -105,7 +105,7 @@ namespace cg {
 		std::vector<Node> m_nodes;
 		std::vector<u32> m_nodeIndices;
 		std::vector<u32> m_identifierIndices;
-		std::vector<Token>& m_tokens;
+		std::vector<Token>& m_tokenArray;
 	};
 
 
@@ -126,8 +126,9 @@ namespace cg {
 
 	class Parser {
 	public:
-		Parser(std::vector<Token> tokenArray);
-		std::pair<SyntaxTree, Err> parse();
+		Parser() = delete;
+		Parser(SyntaxTree& tree);
+		std::vector<Err> parse();
 
 	private:
 		void advance();
@@ -152,9 +153,7 @@ namespace cg {
 	private:
 		i32 m_tokenIndex = -1;
 		Token m_currentToken = {};
-		std::vector<Token> m_tokenArray;
-
-		SyntaxTree m_SyntaxTree;
+		SyntaxTree& m_SyntaxTree;
 	};
 
 } // cg
