@@ -100,7 +100,7 @@ namespace cg {
 		str ToString(str& inputText);
 		str NodeDump(u32 index, str& inputText, u32 indent = 0);
 
-		u32 m_root = 0;
+		std::vector<u32> m_statements;
 		std::vector<DBG> m_debugInfo;
 		std::vector<Node> m_nodes;
 		std::vector<u32> m_nodeIndices;

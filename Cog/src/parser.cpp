@@ -34,7 +34,8 @@ namespace cg {
 
 	// SyntaxTree
 	SyntaxTree::SyntaxTree(std::vector<Token>& tokens)
-		: m_tokenArray(tokens) {}
+		: m_tokenArray(tokens) {
+	}
 
 	u32 SyntaxTree::NilNode() {
 		u32 index = m_nodes.size();
@@ -99,7 +100,7 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = op;
-		dbg.pos = { op.position.start, m_debugInfo[operand].pos.end, op.position.col, op.position.line};
+		dbg.pos = { op.position.start, m_debugInfo[operand].pos.end, op.position.col, op.position.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -181,7 +182,7 @@ namespace cg {
 		dbg.op_tok = m_debugInfo[target].op_tok;
 		dbg.pos = { m_debugInfo[target].pos.start, m_debugInfo[target].pos.end, m_debugInfo[target].pos.col, m_debugInfo[target].pos.line };
 		m_debugInfo.push_back(dbg);
-		
+
 		return index;
 	}
 	u32 SyntaxTree::GroupItemNode(u32 start, u32 count) {
@@ -301,14 +302,20 @@ namespace cg {
 	}
 
 	str SyntaxTree::ToString(str& inputText) {
-		return NodeDump(m_root, inputText, 0);
+		std::stringstream ss;
+
+		// NodeDump every statement into the stream.
+		for (auto& statement : m_statements) ss << NodeDump(statement, inputText, 0) << "\n";
+
+		// return stream as a string
+		return ss.str();
 	}
 	str SyntaxTree::NodeDump(u32 index, str& inputText, u32 indent) {
 		std::stringstream ss;
 		Node& n = m_nodes[index];
 		DBG& dbg = m_debugInfo[index];
 
-		auto getIndent = [](u64 lvl) -> str { ; return str(lvl, '\t'); };
+		auto getIndent = [](u64 lvl) -> str {; return str(lvl, '\t'); };
 
 		// 1. display "Header" (Node Type and immediate value/operator)
 		ss << getIndent(indent) << "[\033[1;33m" << Node::TypeToStr(n.type) << "\033[0m]";
@@ -491,21 +498,36 @@ namespace cg {
 	}
 
 	std::vector<Err> Parser::parse() {
-
-		ParseResult result = stmt();
+		ParseResult result = {};
 		std::vector<Err> errors;
 
-		if (result.err) {
-			errors.push_back(result.err);
-			return errors;
+		while (m_currentToken.type != Token::Type::EoF) {
+
+			// 1. get the statement
+			m_SyntaxTree.m_statements.push_back(result.Register(stmt()));
+
+			// 2. check for errors, if found continue parsing from a place where we know there are no errors.
+			if (result.err) {
+
+				// store error
+				errors.push_back(result.err);
+
+				// keep advancing till we're in a safe position to continue parsing
+				while (m_currentToken.type != Token::Type::EoF) {
+
+					// move past bad token, we've already established that it is not the EoF token too.
+					advance();
+
+					// we are at the start of a new statement or we are at the end of a block.
+					if (m_SyntaxTree.m_tokenArray[m_tokenIndex - 1].type == Token::Type::SEMICOLON || m_SyntaxTree.m_tokenArray[m_tokenIndex + 1].type == Token::Type::RCURL) {
+						break;
+					}
+				}
+			}
 		}
 
-		std::cout << "\nsyntax tree nodes:\n";
-		for (auto& n : m_SyntaxTree.m_nodes) {
-			std::cout << Node::TypeToStr(n.type) << std::endl;
-		}
-
-		m_SyntaxTree.m_root = result.node;
+		// return all the errors that have been gathered.
+		return errors;
 	}
 
 	void Parser::advance() {
@@ -518,46 +540,52 @@ namespace cg {
 	u32 Parser::lbp(Token tok) {
 		u32 result = 0;
 
-		i32 i = 10;
-
-		// TODO: add the binary operators
+		// TODO: Actually fix this, I'm not 110% sure about the values I picked here
 		switch (tok.type) {
 
-		// Assignment Operator
-		case Token::Type::EQ:		result = 1; break;
+			// Assignment Operator
+		case Token::Type::EQ:			result = 1; break;
 
-		// Ternary Operator
-		case Token::Type::QUERY:	result = 2; break;
+			// Ternary Operator
+		case Token::Type::QUERY:		result = 2; break;
 
-		// Logic Operators
-		case Token::Type::NOT:      result = 3; break;
-		case Token::Type::OR:		result = 3; break;
-		case Token::Type::AND:		result = 4; break;
+			// Logic Operators
+		case Token::Type::OR:			result = 3; break;
+		case Token::Type::AND:			result = 4; break;
 
-		// Comparison Operators
-		case Token::Type::EE:		result = 5; break;
-		case Token::Type::NE:		result = 5; break;
-		case Token::Type::GT:		result = 6; break;
-		case Token::Type::LT:		result = 6; break;
-		case Token::Type::GTE:		result = 6; break;
-		case Token::Type::LTE:		result = 6; break;
+			// Comparison Operators
+		case Token::Type::EE:			result = 5; break;
+		case Token::Type::NE:			result = 5; break;
+		case Token::Type::GT:			result = 5; break;
+		case Token::Type::LT:			result = 5; break;
+		case Token::Type::GTE:			result = 5; break;
+		case Token::Type::LTE:			result = 5; break;
 
-		// Arithmatic Operators
-		case Token::Type::PLUS:		result = 7; break;
-		case Token::Type::MINUS:	result = 7; break;
-		case Token::Type::MUL:		result = 8; break;
-		case Token::Type::DIV:		result = 8; break;
-		case Token::Type::POW:		result = 8; break;
-		case Token::Type::MOD:		result = 9; break;
+			// Bitwise Operators
+		case Token::Type::BIT_OR:		result = 6; break;
+		case Token::Type::BIT_XOR:		result = 7; break;
+		case Token::Type::BIT_AND:		result = 8; break;
 
-		// Member Access (Can be parsed but is NOT implemented yet)
-		case Token::Type::DOT:		result = 10; break;
+			// Bit Shift Operators
+		case Token::Type::BIT_LSHFT:	result = 9; break;
+		case Token::Type::BIT_RSHFT:	result = 9; break;
 
-		// Call
-		case Token::Type::LPARENTH: result = 10; break;
+			// Arithmatic Operators
+		case Token::Type::PLUS:			result = 10; break;
+		case Token::Type::MINUS:		result = 10; break;
+		case Token::Type::MUL:			result = 11; break;
+		case Token::Type::DIV:			result = 11; break;
+		case Token::Type::MOD:			result = 11; break;
+		case Token::Type::POW:			result = 12; break;
 
-		// GetItem
-		case Token::Type::LSQUARE:	result = 10; break;
+			// Access (Can be parsed but is NOT implemented yet)
+		case Token::Type::DOT:			result = 13; break;
+
+			// Call
+		case Token::Type::LPARENTH:		result = 13; break;
+
+			// Indexing
+		case Token::Type::LSQUARE:		result = 13; break;
 		}
 
 		return result;
@@ -599,7 +627,7 @@ namespace cg {
 		else if (tok.type == Token::Type::IDENTIFIER) {
 			return result.Success(m_SyntaxTree.VarAccessNode(tok));
 		}
-		else if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::NOT })) {
+		else if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::NOT, Token::Type::BIT_NOT })) {
 			u32 operand = result.Register(expr());
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.UnaryOpNode(tok, operand));

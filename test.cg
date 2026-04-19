@@ -1,5 +1,7 @@
-
+# this in an example of how to use the lerp function
 
 fn lerp(a, b, t) {
     return a + (b - a) * t;
 }
+
+let c = lerp( 0, 100, 0.15 );
