@@ -11,13 +11,5 @@ int main() {
     cg::Compiler compiler(cfg);
     compiler.compile();
 
-    u64 i = 0;
-
-    i <<= 1;
-
-    for (; nullptr; i++) {
-        std::cout << "Hello World!!!\n";
-    }
-
     return 0;
 }

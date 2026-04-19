@@ -1,7 +1,11 @@
 # this in an example of how to use the lerp function
 
-fn lerp(a, b, t) {
-    return a + (b - a) * t;
+fn fibbers(n) {
+    if (n < 2) {
+        return n;
+    } else {
+        return fibbers(n - 1) + fibbers(n + 2);
+    }
 }
 
-let c = lerp( 0, 100, 0.15 );
+fibbers(3);

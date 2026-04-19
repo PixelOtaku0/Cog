@@ -305,7 +305,10 @@ namespace cg {
 		std::stringstream ss;
 
 		// NodeDump every statement into the stream.
-		for (auto& statement : m_statements) ss << NodeDump(statement, inputText, 0) << "\n";
+		for (u64 i = 0; i < m_statements.size(); i++) {
+			ss << "\033[1;30m=============================================\033[0m" << " Stament " << i + 1 << " \033[1;30m=============================================\033[0m\n\n";
+			ss << NodeDump(m_statements[i], inputText, 0) << "\n";
+		}
 
 		// return stream as a string
 		return ss.str();
@@ -423,11 +426,16 @@ namespace cg {
 				// rememer, the cases and blocks are stored contiguously like so "..., case1, block1, case2, block2, caseN, blockN, ..." for the if and elif statements.
 				if ((i % 2) == 1) {
 					if (i == 1) {
-						ss << getIndent(indent) << "If Block\n";
+						ss << getIndent(indent) << "If Block:\n";
 					}
 					else {
 						ss << getIndent(indent) << "Else If Block:\n";
 					}
+
+					ss << getIndent(indent + 1) << "Case:\n";
+					ss << NodeDump(m_nodeIndices[d.start + i - 1], inputText, indent + 1);
+
+					ss << getIndent(indent + 1) << "Body:\n";
 					ss << NodeDump(m_nodeIndices[d.start + i], inputText, indent + 1);
 				}
 			}
@@ -441,7 +449,12 @@ namespace cg {
 		else if (std::holds_alternative<Node::WhileStmt>(n.data)) {
 			auto& d = std::get<Node::WhileStmt>(n.data);
 
+			// display "condition"
+			ss << getIndent(indent + 1) << "Case:\n";
+			ss << NodeDump(d.block, inputText, indent + 1);
+
 			// diplay "statements"
+			ss << getIndent(indent + 1) << "Body:\n";
 			ss << NodeDump(d.block, inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::ReturnStmt>(n.data)) {

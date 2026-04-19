@@ -34,6 +34,8 @@ namespace cg {
 		}
 		std::cout << syntaxTree.ToString(source) << std::endl;
 
+		// 3. traverse syntax tree and emit byte code
+		// ...
 	}
 
 } // cg
