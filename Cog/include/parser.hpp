@@ -31,6 +31,7 @@ namespace cg {
 
 			// Statements
 			IfNode,
+			ForNode,
 			WhileNode,
 			BlockNode,
 			ReturnNode,
@@ -50,14 +51,15 @@ namespace cg {
 		struct GetItem { u32 target; u32 index; };
 		struct Group { u32 start; u32 count; };
 		struct VarDeclare { u32 start; u32 count; };
-		struct FnDef { u32 target; u32 start; u32 count; u32 block; };
-		struct IfStmt { u32 start; u32 count; u32 else_block; };
-		struct WhileStmt { u32 condition; u32 block; };
+		struct FnDef { u32 target; u32 start; u32 count; u32 body; };
+		struct IfStmt { u32 start; u32 count; u32 else_body; };
+		struct ForStmt { u32 init; u32 condition; u32 increment; u32 body; };
+		struct WhileStmt { u32 condition; u32 body; };
 		struct ReturnStmt { u32 expression; };
 		struct Block { u32 start; u32 count; };
 
 		// The data for the specific Node Type.
-		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, FnDef, IfStmt, WhileStmt, ReturnStmt, Block> data;
+		std::variant<std::monostate, UnaryOp, BinaryOp, Call, Assignment, Ternary, GetItem, Group, VarDeclare, FnDef, IfStmt, WhileStmt, ForStmt, ReturnStmt, Block> data;
 
 	private:
 		friend class SyntaxTree;
@@ -91,9 +93,10 @@ namespace cg {
 		u32 GroupItemNode(u32 start, u32 count);
 
 		u32 VarDeclareNode(u32 start, u32 count);
-		u32 FnDefNode(u32 target, u32 start, u32 count, u32 block);
-		u32 IfNode(u32 start, u32 count, u32 else_block);
-		u32 WhileNode(u32 condition, u32 block);
+		u32 FnDefNode(u32 target, u32 start, u32 count, u32 body);
+		u32 IfNode(u32 start, u32 count, u32 else_body);
+		u32 ForNode(u32 init, u32 condition, u32 increment, u32 body);
+		u32 WhileNode(u32 condition, u32 body);
 		u32 ReturnNode(u32 expression);
 		u32 BlockNode(u32 start, u32 count);
 
@@ -132,6 +135,7 @@ namespace cg {
 
 	private:
 		void advance();
+		Token peek(u64 offset = 1);
 
 		// Expression Parsing (Pratt-Parsing)
 		u32 lbp(Token tok);

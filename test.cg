@@ -1,11 +1,12 @@
-# this in an example of how to use the lerp function
-
-fn fibbers(n) {
-    if (n < 2) {
-        return n;
-    } else {
-        return fibbers(n - 1) + fibbers(n + 2);
-    }
+# Example of a 'for' loop.
+for (let i = 0; i < 10; i += 1) {
+    print("Hello World!");
 }
 
-fibbers(3);
+
+# The same loop as a 'while' loop
+let i = 0;
+while (i < 10) {
+    print("Hello World!");
+    i += 1;
+}

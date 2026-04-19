@@ -111,7 +111,7 @@ namespace cg {
 
     private:
         void advance();                                                         // Advance the position
-        char peek(i32 offset);                                                  // Peek a char a certain offset away
+        char peek(i32 offset = 1);                                              // Peek a char a certain offset away
         vstr getView(u64 size = 1);                                             // Create a view of the inputText from the current position
 
         Token makeNumber();                                                     // Makes an INT or FLOAT token

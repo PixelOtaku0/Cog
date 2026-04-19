@@ -10,7 +10,7 @@ namespace cg {
 		// Format error
 		ss << "\033[31m";
 		ss << TypeToStr(type) << ": " << description << ".\n";
-		ss << "line: " << pos.line << "\n";
+		ss << "line: " << pos.line << " col: " << pos.col << "\n";
 		ss << "\033[0m";
 
 		m_msg = ss.str();

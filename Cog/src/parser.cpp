@@ -21,6 +21,7 @@ namespace cg {
 		case Type::VarAccessNode: return "VarAccessNode"; break;
 		case Type::VarAssignNode: return "VarAssignNode"; break;
 		case Type::IfNode: return "IfNode"; break;
+		case Type::ForNode: return "ForNode"; break;
 		case Type::WhileNode: return "WhileNode"; break;
 		case Type::BlockNode: return "BlockNode"; break;
 		case Type::ReturnNode: return "ReturnNode"; break;
@@ -218,9 +219,9 @@ namespace cg {
 
 		return index;
 	}
-	u32 SyntaxTree::FnDefNode(u32 target, u32 start, u32 count, u32 block) {
+	u32 SyntaxTree::FnDefNode(u32 target, u32 start, u32 count, u32 body) {
 		u32 index = m_nodes.size();
-		Node::FnDef fnDef = { target, start, count, block };
+		Node::FnDef fnDef = { target, start, count, body };
 
 		Node node = {};
 		node.type = Node::Type::FnDefNode;
@@ -231,14 +232,14 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = m_tokenArray[m_identifierIndices[target]];
-		dbg.pos = { m_tokenArray[m_identifierIndices[target]].position.start, m_debugInfo[block].pos.end, m_tokenArray[m_identifierIndices[target]].position.col, m_tokenArray[m_identifierIndices[target]].position.line };
+		dbg.pos = { m_tokenArray[m_identifierIndices[target]].position.start, m_debugInfo[body].pos.end, m_tokenArray[m_identifierIndices[target]].position.col, m_tokenArray[m_identifierIndices[target]].position.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
 	}
-	u32 SyntaxTree::IfNode(u32 start, u32 count, u32 else_block) {
+	u32 SyntaxTree::IfNode(u32 start, u32 count, u32 else_body) {
 		u32 index = m_nodes.size();
-		Node::IfStmt if_stmt = { start, count, else_block };
+		Node::IfStmt if_stmt = { start, count, else_body };
 
 		Node node = {};
 		node.type = Node::Type::IfNode;
@@ -247,14 +248,28 @@ namespace cg {
 
 		DBG dbg = {};
 		dbg.op_tok = m_debugInfo[m_nodeIndices[start]].op_tok;
-		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[(else_block != NodeNull) ? else_block : m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
+		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[(else_body != NodeNull) ? else_body : m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
 	}
-	u32 SyntaxTree::WhileNode(u32 condition, u32 block) {
+	u32 SyntaxTree::ForNode(u32 init, u32 condition, u32 increment, u32 body) {
 		u32 index = m_nodes.size();
-		Node::WhileStmt whileStmt = { condition, block };
+		Node::ForStmt for_stmt = { init, condition, increment, body };
+
+		Node node = {};
+		node.type = Node::Type::ForNode;
+		node.data = for_stmt;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::WhileNode(u32 condition, u32 body) {
+		u32 index = m_nodes.size();
+		Node::WhileStmt whileStmt = { condition, body };
 
 		Node node = {};
 		node.type = Node::Type::WhileNode;
@@ -262,8 +277,7 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[condition].op_tok;
-		dbg.pos = { m_debugInfo[condition].pos.start, m_debugInfo[block].pos.end, m_debugInfo[condition].pos.col, m_debugInfo[condition].pos.line };
+		dbg.pos = { m_debugInfo[condition].pos.start, m_debugInfo[body].pos.end, m_debugInfo[condition].pos.col, m_debugInfo[condition].pos.line };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -278,7 +292,6 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[expression].op_tok;
 		dbg.pos = m_debugInfo[expression].pos;
 		m_debugInfo.push_back(dbg);
 
@@ -294,7 +307,6 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.op_tok = m_debugInfo[m_nodeIndices[start]].op_tok;
 		dbg.pos = { m_debugInfo[m_nodeIndices[start]].pos.start, m_debugInfo[m_nodeIndices[start + count - 1]].pos.end, m_debugInfo[m_nodeIndices[start]].pos.col, m_debugInfo[m_nodeIndices[start]].pos.line };
 		m_debugInfo.push_back(dbg);
 
@@ -367,6 +379,10 @@ namespace cg {
 		}
 		else if (std::holds_alternative<Node::Ternary>(n.data)) {
 			auto& d = std::get<Node::Ternary>(n.data);
+
+			// display "condition"
+			ss << getIndent(indent) << "Case:\n";
+			ss << NodeDump(d.condition, inputText, indent + 1);
 
 			// display "then expression"
 			ss << getIndent(indent) << "Then Expression:\n";
@@ -441,9 +457,9 @@ namespace cg {
 			}
 
 			// display "else" block (if it exists)
-			if (d.else_block != NodeNull) {
+			if (d.else_body != NodeNull) {
 				ss << getIndent(indent) << "Else Block:\n";
-				ss << NodeDump(d.else_block, inputText, indent + 1);
+				ss << NodeDump(d.else_body, inputText, indent + 1);
 			}
 		}
 		else if (std::holds_alternative<Node::WhileStmt>(n.data)) {
@@ -451,11 +467,11 @@ namespace cg {
 
 			// display "condition"
 			ss << getIndent(indent + 1) << "Case:\n";
-			ss << NodeDump(d.block, inputText, indent + 1);
+			ss << NodeDump(d.body, inputText, indent + 1);
 
 			// diplay "statements"
 			ss << getIndent(indent + 1) << "Body:\n";
-			ss << NodeDump(d.block, inputText, indent + 1);
+			ss << NodeDump(d.body, inputText, indent + 1);
 		}
 		else if (std::holds_alternative<Node::ReturnStmt>(n.data)) {
 			auto& d = std::get<Node::ReturnStmt>(n.data);
@@ -476,7 +492,41 @@ namespace cg {
 
 			// display "function body"
 			ss << getIndent(indent) << "Block  :\n";
-			ss << NodeDump(d.block, inputText, indent + 1);
+			ss << NodeDump(d.body, inputText, indent + 1);
+		}
+		else if (std::holds_alternative<Node::ForStmt>(n.data)) {
+			auto& d = std::get<Node::ForStmt>(n.data);
+
+			// display "init"
+			ss << getIndent(indent + 1) << "Init:\n";
+			if (d.init == NodeNull) {
+				ss << getIndent(indent + 2) << "Empty\n";
+			}
+			else {
+				ss << NodeDump(d.init, inputText, indent + 1);
+			}
+
+			// diplay "condition"
+			ss << getIndent(indent + 1) << "Condition:\n";
+			if (d.init == NodeNull) {
+				ss << getIndent(indent + 2) << "True\n";
+			}
+			else {
+				ss << NodeDump(d.condition, inputText, indent + 1);
+			}
+
+			// display "increment"
+			ss << getIndent(indent + 1) << "Increment:\n";
+			if (d.init == NodeNull) {
+				ss << getIndent(indent + 2) << "0\n";
+			}
+			else {
+				ss << NodeDump(d.increment, inputText, indent + 1);
+			}
+
+			// diplay "body"
+			ss << getIndent(indent + 1) << "Body:\n";
+			ss << NodeDump(d.body, inputText, indent + 2);
 		}
 
 		// 4. return the stream as a string
@@ -528,13 +578,17 @@ namespace cg {
 				// keep advancing till we're in a safe position to continue parsing
 				while (m_currentToken.type != Token::Type::EoF) {
 
+					// we aren't at the start (1st token) and the previous token was a ';', we're most likely at the start of a new statement.
+					if (m_tokenIndex && m_SyntaxTree.m_tokenArray[m_tokenIndex - 1].type == Token::Type::SEMICOLON) break;
+
+					// we're at the start of a statement that starts with a keyword
+					if (m_currentToken.type == Token::Type::KEYWORD && contains(str(m_currentToken.value), { str("let"), str("fn"), str("if"), str("for"), str("while"), str("return") })) break;
+					
+					// we are at the start of a new statement or we are at the end of a block.
+					if (m_currentToken.type == Token::Type::RCURL) break;
+
 					// move past bad token, we've already established that it is not the EoF token too.
 					advance();
-
-					// we are at the start of a new statement or we are at the end of a block.
-					if (m_SyntaxTree.m_tokenArray[m_tokenIndex - 1].type == Token::Type::SEMICOLON || m_SyntaxTree.m_tokenArray[m_tokenIndex + 1].type == Token::Type::RCURL) {
-						break;
-					}
 				}
 			}
 		}
@@ -546,6 +600,9 @@ namespace cg {
 	void Parser::advance() {
 		if (m_tokenIndex < static_cast<i64>(m_SyntaxTree.m_tokenArray.size() - 1)) m_tokenIndex += 1;
 		m_currentToken = m_SyntaxTree.m_tokenArray[m_tokenIndex];
+	}
+	Token Parser::peek(u64 offset) {
+		return ((m_tokenIndex + offset) < m_SyntaxTree.m_tokenArray.size()) ? m_SyntaxTree.m_tokenArray[m_tokenIndex + offset] : m_SyntaxTree.m_tokenArray[m_tokenIndex];
 	}
 
 #pragma region ExpressionParser
@@ -691,18 +748,56 @@ namespace cg {
 		ParseResult result = {};
 
 		if (contains(tok.type, {
-				Token::Type::OR, Token::Type::AND, Token::Type::EE,
-				Token::Type::NE, Token::Type::GT, Token::Type::LT,
-				Token::Type::GTE, Token::Type::LTE, Token::Type::PLUS,
-				Token::Type::MINUS, Token::Type::MUL, Token::Type::DIV,
-				Token::Type::POW, Token::Type::MOD
+				Token::Type::OR, Token::Type::AND, Token::Type::EE, Token::Type::NE,
+				Token::Type::GT, Token::Type::LT, Token::Type::GTE, Token::Type::LTE
 			})) {
 			u32 rhs = result.Register(expr(lbp(tok)));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
 
 		}
+		else if (contains(tok.type, {
+				Token::Type::BIT_OR, Token::Type::BIT_XOR, Token::Type::BIT_AND, Token::Type::BIT_LSHFT, Token::Type::BIT_RSHFT,
+				Token::Type::PLUS, Token::Type::MINUS, Token::Type::MUL, Token::Type::DIV, Token::Type::MOD
+			})) {
+
+			// compund assignment operator
+			if (m_currentToken.type == Token::Type::EQ) {
+				advance();
+
+				// get right hand expression
+				u32 rhs = result.Register(expr());
+				if (result.err) return result;
+
+				// create binary operator
+				rhs = m_SyntaxTree.BinOpNode(tok, lhs, rhs);
+
+				// return a variable assignment
+				return result.Success(m_SyntaxTree.VarAssignNode(lhs, rhs));
+			}
+
+			u32 rhs = result.Register(expr(lbp(tok)));
+			if (result.err) return result;
+			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
+
+		}
 		else if (tok.type == Token::Type::POW) {
+
+			// compund assignment operator
+			if (m_currentToken.type == Token::Type::EQ) {
+				advance();
+
+				// get right hand expression
+				u32 rhs = result.Register(expr());
+				if (result.err) return result;
+
+				// create binary operator
+				rhs = m_SyntaxTree.BinOpNode(tok, lhs, rhs);
+
+				// return a variable assignment
+				return result.Success(m_SyntaxTree.VarAssignNode(lhs, rhs));
+			}
+
 			u32 rhs = result.Register(expr(lbp(tok) - 1));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.BinOpNode(tok, lhs, rhs));
@@ -782,7 +877,7 @@ namespace cg {
 		if (m_currentToken.matches(Token::Type::KEYWORD, "let")) return let_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "fn")) return fndef_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "if")) return if_stmt();
-		// if (m_currentToken.matches(Token::Type::KEYWORD, "for")) return for_stmt();
+		if (m_currentToken.matches(Token::Type::KEYWORD, "for")) return for_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "while")) return while_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "return")) return return_stmt();
 
@@ -889,7 +984,7 @@ namespace cg {
 		// get the "if" case and block pair
 		case_and_block.push_back(result.Register(expr()));	// if-case
 		if (result.err) return result;
-		case_and_block.push_back(result.Register(block()));	// if-expression
+		case_and_block.push_back(result.Register(stmt()));	// if-expression
 		if (result.err) return result;
 
 		// get the "else if" case and block pairs
@@ -898,7 +993,7 @@ namespace cg {
 
 			case_and_block.push_back(result.Register(expr()));	// elif-case
 			if (result.err) return result;
-			case_and_block.push_back(result.Register(block()));	// elif-expression
+			case_and_block.push_back(result.Register(stmt()));	// elif-expression
 			if (result.err) return result;
 		}
 
@@ -907,7 +1002,7 @@ namespace cg {
 		if (m_currentToken.matches(Token::Type::KEYWORD, "else")) {
 			advance();
 
-			_else_block = result.Register(block());
+			_else_block = result.Register(stmt());
 			if (result.err) return result;
 		}
 
@@ -921,8 +1016,56 @@ namespace cg {
 		ParseResult result = {};
 		advance();
 
+		if (m_currentToken.type != Token::Type::LPARENTH) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected '(' after 'for'" });
+		advance();
 
-		return result;
+		// 1. initializer
+		u32 init = NodeNull;
+		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			advance();
+		}
+		else if (m_currentToken.matches(Token::Type::KEYWORD, "let")) {
+			init = result.Register(let_stmt());
+			if (result.err) return result;
+		}
+		else if (m_currentToken.type != Token::Type::KEYWORD) {
+			init = result.Register(expr_stmt());
+			if (result.err) return result;
+		}
+
+		std::cout << "init: " << init << std::endl;
+
+		// 2. condition
+		u32 condition = NodeNull;
+		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			advance();
+		}
+		else {
+			condition = result.Register(expr());
+			if (result.err) return result;
+		}
+
+		if (m_currentToken.type != Token::Type::SEMICOLON) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
+		advance();
+
+		// 3. increment
+		u32 increment = NodeNull;
+		if (m_currentToken.type == Token::Type::RPARENTH) {
+			advance();
+		}
+		else {
+			increment = result.Register(expr());
+			if (result.err) return result;
+		}
+
+		if (m_currentToken.type != Token::Type::RPARENTH) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
+		advance();
+
+		// 4. body
+		u32 body = result.Register(stmt());
+		if (result.err) return result;
+
+		return result.Success(m_SyntaxTree.ForNode(init, condition, increment, body));
 	}
 	ParseResult Parser::while_stmt() {
 		ParseResult result = {};
@@ -931,7 +1074,7 @@ namespace cg {
 		// get the condition and the body
 		u32 condition = result.Register(expr());
 		if (result.err) return result;
-		u32 _block = result.Register(block());
+		u32 _block = result.Register(stmt());
 		if (result.err) return result;
 
 		// create while statement node

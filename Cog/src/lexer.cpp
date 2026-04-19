@@ -159,13 +159,15 @@ namespace cg {
 			// two character lexemes
 			else if (m_current_char == '=') result.tokenArray.push_back(makeTwoCharToken(Token::Type::EQ, '=', Token::Type::EE));
 			else if (m_current_char == '!') result.tokenArray.push_back(makeTwoCharToken(Token::Type::NOT, '=', Token::Type::NE));
-			else if (m_current_char == '>') result.tokenArray.push_back(makeTwoCharToken(Token::Type::GT, '=', Token::Type::GTE));
-			else if (m_current_char == '<') result.tokenArray.push_back(makeTwoCharToken(Token::Type::LT, '=', Token::Type::LTE));
 			else if (m_current_char == '&') result.tokenArray.push_back(makeTwoCharToken(Token::Type::BIT_AND, '&', Token::Type::AND));
 			else if (m_current_char == '|') result.tokenArray.push_back(makeTwoCharToken(Token::Type::BIT_OR, '|', Token::Type::OR));
 			else if (m_current_char == '.') result.tokenArray.push_back(makeTwoCharToken(Token::Type::DOT, '.', Token::Type::DOTDOT));
 			else if (m_current_char == '-') result.tokenArray.push_back(makeTwoCharToken(Token::Type::MINUS, '>', Token::Type::ARROW));
 			else if (m_current_char == '*') result.tokenArray.push_back(makeTwoCharToken(Token::Type::MUL, '*', Token::Type::POW));
+			
+			// TODO: find a more eligant way to deal with these. I need to add the '>>' and '<<' operators
+			else if (m_current_char == '>') result.tokenArray.push_back(makeTwoCharToken(Token::Type::GT, '=', Token::Type::GTE));
+			else if (m_current_char == '<') result.tokenArray.push_back(makeTwoCharToken(Token::Type::LT, '=', Token::Type::LTE));
 
 			// multi-character lexemes
 			else if (IsNum(m_current_char)) result.tokenArray.push_back(makeNumber());
@@ -310,7 +312,7 @@ namespace cg {
 
 		// create the token
 		Token tok = {};
-		tok.value = getView(2);
+		tok.value = getView((type == T1) ? 1 : 2);
 		tok.type = type;
 		tok.position = m_pos.copy();
 
