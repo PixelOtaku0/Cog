@@ -33,7 +33,9 @@ namespace cg {
 
 		enum class Type: u8 {
 
-            // NIL,            // Represents emptiness and is always falsey
+            NIL,            // Represents emptiness and is always falsey
+            TRUE,           // Represents true
+            FALSE,          // Represents false
             INT,            // Represents a positive or negative number whole number.
             FLOAT,          // Represents a positive or negative real number.
             STRING,         // Represents a list of characters.
@@ -95,6 +97,9 @@ namespace cg {
         static str TypeToStr(Type t);
 	};
 
+    // pre-defined literal types
+    extern const std::unordered_map<str, Token::Type> literalTypes;
+
 
     // This is a result from the lexer, it can either be a list of tokens or an error.
     struct LexerResult {
@@ -118,7 +123,7 @@ namespace cg {
         Token makeString();                                                     // Makes a STRING token
         Token makeIdentifier();                                                 // Makes an IDENTIFIER or KEYWORD token
         Token makeOneCharToken(Token::Type T);                                  // Makes a 1 charcter token
-        Token makeTwoCharToken(Token::Type T1, char check, Token::Type T2);     // Makes a 2 character token.
+        Token makeTwoCharToken(Token::Type T1, char checkT2, Token::Type T2);   // Makes a 2 character token.
 
     private:
         char m_current_char;

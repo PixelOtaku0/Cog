@@ -19,6 +19,12 @@ namespace cg {
 		"return",
 	};
 
+	const std::unordered_map<str, Token::Type> literalTypes = {
+			{ "nil", Token::Type::NIL },
+			{ "true", Token::Type::TRUE },
+			{ "false", Token::Type::FALSE },
+	};
+
 	// Position
 	Position::Position(i32 s, i32 e, i32 c, i32 l)
 		: start(s), end(e), col(c), line(l) {
@@ -54,6 +60,9 @@ namespace cg {
 
 		switch (t) {
 
+		case Token::Type::NIL: return "NIL"; break;
+		case Token::Type::TRUE: return "TRUE"; break;
+		case Token::Type::FALSE: return "FALSE"; break;
 		case Token::Type::INT: return "INT"; break;
 		case Token::Type::FLOAT: return "FLOAT"; break;
 		case Token::Type::STRING: return "STRING"; break;
@@ -164,10 +173,66 @@ namespace cg {
 			else if (m_current_char == '.') result.tokenArray.push_back(makeTwoCharToken(Token::Type::DOT, '.', Token::Type::DOTDOT));
 			else if (m_current_char == '-') result.tokenArray.push_back(makeTwoCharToken(Token::Type::MINUS, '>', Token::Type::ARROW));
 			else if (m_current_char == '*') result.tokenArray.push_back(makeTwoCharToken(Token::Type::MUL, '*', Token::Type::POW));
-			
+
 			// TODO: find a more eligant way to deal with these. I need to add the '>>' and '<<' operators
-			else if (m_current_char == '>') result.tokenArray.push_back(makeTwoCharToken(Token::Type::GT, '=', Token::Type::GTE));
-			else if (m_current_char == '<') result.tokenArray.push_back(makeTwoCharToken(Token::Type::LT, '=', Token::Type::LTE));
+			else if (m_current_char == '>') {
+
+				// update the start
+				m_pos.start = m_pos.end;
+
+				// move past current character
+				advance();
+
+				// get the token type
+				Token::Type type = Token::Type::GT;
+				if (m_current_char == '=') {
+					type = Token::Type::GTE;
+					advance();
+				}
+				else if (m_current_char == '>') {
+					type = Token::Type::BIT_RSHFT;
+					advance();
+				}
+
+				// create the token
+				Token tok = {};
+				tok.value = getView((type != Token::Type::GT) ? 2 : 1);
+				tok.type = type;
+				tok.position = m_pos.copy();
+
+				// add to token array
+				result.tokenArray.push_back(tok);
+
+			}
+			else if (m_current_char == '<') {
+
+				// update the start
+				m_pos.start = m_pos.end;
+
+				// move past current character
+				advance();
+
+				// get the token type
+				Token::Type type = Token::Type::LT;
+				if (m_current_char == '=') {
+					type = Token::Type::LTE;
+					advance();
+				}
+				else if (m_current_char == '<') {
+					type = Token::Type::BIT_LSHFT;
+					advance();
+				}
+
+				// create the token
+				Token tok = {};
+				tok.value = getView((type != Token::Type::LT) ? 2 : 1);
+				tok.type = type;
+				tok.position = m_pos.copy();
+
+				// add to token array
+				result.tokenArray.push_back(tok);
+
+			}
 
 			// multi-character lexemes
 			else if (IsNum(m_current_char)) result.tokenArray.push_back(makeNumber());
@@ -273,6 +338,17 @@ namespace cg {
 		// create the token
 		Token tok = {};
 		tok.value = getView(m_pos.end - m_pos.start);
+
+		if (contains(tok.value, KEYWORDS)) {
+			tok.type = Token::Type::KEYWORD;
+		}
+		else if (literalTypes.find(str(tok.value)) != literalTypes.end()) {
+			tok.type = literalTypes.at(str(tok.value));
+		}
+		else {
+			tok.type = Token::Type::IDENTIFIER;
+		}
+
 		tok.type = (contains(tok.value, KEYWORDS)) ? Token::Type::KEYWORD : Token::Type::IDENTIFIER;
 		tok.position = m_pos.copy();
 
