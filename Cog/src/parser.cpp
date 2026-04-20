@@ -25,6 +25,8 @@ namespace cg {
 		case Type::ForNode: return "ForNode"; break;
 		case Type::WhileNode: return "WhileNode"; break;
 		case Type::BlockNode: return "BlockNode"; break;
+		case Type::BreakNode: return "BreakNode"; break;
+		case Type::ContinueNode: return "ContinueNode"; break;
 		case Type::ReturnNode: return "ReturnNode"; break;
 		case Type::FnDefNode: return "FnDefNode"; break;
 		case Type::VarDeclareNode: return "VarDeclareNode"; break;
@@ -47,7 +49,6 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.pos = { 0, 0, 0, 1 };
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -293,7 +294,30 @@ namespace cg {
 		m_nodes.push_back(node);
 
 		DBG dbg = {};
-		dbg.pos = { m_debugInfo[condition].pos.start, m_debugInfo[body].pos.end, m_debugInfo[condition].pos.col, m_debugInfo[condition].pos.line };
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::BreakNode() {
+		u32 index = m_nodes.size();
+
+		Node node = {};
+		node.type = Node::Type::BreakNode;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
+		m_debugInfo.push_back(dbg);
+
+		return index;
+	}
+	u32 SyntaxTree::ContinueNode() {
+		u32 index = m_nodes.size();
+
+		Node node = {};
+		node.type = Node::Type::ContinueNode;
+		m_nodes.push_back(node);
+
+		DBG dbg = {};
 		m_debugInfo.push_back(dbg);
 
 		return index;
@@ -354,6 +378,16 @@ namespace cg {
 
 		// 2. display "Info" (Add extra information based on the node type)
 		switch (n.type) {
+
+		case Node::Type::NilNode:
+			ss << "\033[35m NIL\033[0m";
+			break;
+		case Node::Type::BreakNode:
+			ss << "\033[36m BREAK\033[0m";
+			break;
+		case Node::Type::ContinueNode:
+			ss << "\033[36m CONTINUE\033[0m";
+			break;
 
 		case Node::Type::NumNode:
 		case Node::Type::StrNode:
@@ -507,8 +541,11 @@ namespace cg {
 
 			// diplay "args"
 			ss << getIndent(indent) << "Args[\033[1;36m" << d.count << "\033[0m]: ";
-			for (u64 i = 0; i < d.count - 1; i++) ss << m_tokenArray[m_identifierIndices[d.start + i]].value << ", ";
-			ss << m_tokenArray[m_identifierIndices[d.start + d.count - 1]].value << "\n";
+			if (d.count > 0) {
+				for (u64 i = 0; i < d.count - 1; i++) ss << m_tokenArray[m_identifierIndices[d.start + i]].value << ", ";
+				ss << m_tokenArray[m_identifierIndices[d.start + d.count - 1]].value;
+			}
+			ss << "\n";
 
 			// display "function body"
 			ss << getIndent(indent) << "Block  :\n";
@@ -528,7 +565,7 @@ namespace cg {
 
 			// diplay "condition"
 			ss << getIndent(indent + 1) << "Condition:\n";
-			if (d.init == NodeNull) {
+			if (d.condition == NodeNull) {
 				ss << getIndent(indent + 2) << "True\n";
 			}
 			else {
@@ -537,7 +574,7 @@ namespace cg {
 
 			// display "increment"
 			ss << getIndent(indent + 1) << "Increment:\n";
-			if (d.init == NodeNull) {
+			if (d.increment == NodeNull) {
 				ss << getIndent(indent + 2) << "0\n";
 			}
 			else {
@@ -706,6 +743,7 @@ namespace cg {
 	ParseResult Parser::nud(Token tok) {
 		ParseResult result = {};
 
+		// User Defined Literals
 		if (tok.type == Token::Type::INT || tok.type == Token::Type::FLOAT) {
 			return result.Success(m_SyntaxTree.NumNode(tok));
 
@@ -714,6 +752,8 @@ namespace cg {
 			return result.Success(m_SyntaxTree.StrNode(tok));
 
 		}
+
+		// Reserved Literals
 		else if (tok.type == Token::Type::NIL) {
 			return result.Success(m_SyntaxTree.NilNode());
 		}
@@ -723,15 +763,19 @@ namespace cg {
 		else if (tok.type == Token::Type::FALSE) {
 			return result.Success(m_SyntaxTree.BoolNode(false));
 		}
+
+		// User Defined Identifiers
 		else if (tok.type == Token::Type::IDENTIFIER) {
 			return result.Success(m_SyntaxTree.VarAccessNode(tok));
 		}
 		else if (contains(tok.type, { Token::Type::PLUS, Token::Type::MINUS, Token::Type::NOT, Token::Type::BIT_NOT })) {
-			u32 operand = result.Register(expr());
+			u32 operand = result.Register(expr(UINT32_MAX));
 			if (result.err) return result;
 			return result.Success(m_SyntaxTree.UnaryOpNode(tok, operand));
 
 		}
+
+		// Target/Function/Method Call
 		else if (tok.type == Token::Type::LPARENTH) {
 			u32 _expr = result.Register(expr());
 			if (m_currentToken.type == Token::Type::RPARENTH) {
@@ -740,6 +784,8 @@ namespace cg {
 			}
 			return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ')'" });
 		}
+
+		// Item Grouping
 		else if (tok.type == Token::Type::LSQUARE) {
 			u32 start = 0;
 			u32 count = 0;
@@ -902,13 +948,16 @@ namespace cg {
 	ParseResult Parser::stmt() {
 		ParseResult result = {};
 
-		// check for a keyword
+		// check for a "keyword + value" pairs.
 		if (m_currentToken.matches(Token::Type::KEYWORD, "let")) return let_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "fn")) return fndef_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "if")) return if_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "for")) return for_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "while")) return while_stmt();
 		if (m_currentToken.matches(Token::Type::KEYWORD, "return")) return return_stmt();
+
+		// check for lone keywords that only change the state of the VM
+		if (m_currentToken.type == Token::Type::KEYWORD) return state_stmt();
 
 		// check for block
 		if (m_currentToken.type == Token::Type::LCURL) return block();
@@ -932,7 +981,15 @@ namespace cg {
 	}
 	ParseResult Parser::fndef_stmt() {
 		ParseResult result = {};
+		Token tok = m_currentToken;
 		advance();
+
+
+		this;
+		// make sure we're not in another function
+		if (in_function) return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Cannot define a function within another function. All functions must be in the global scope" });
+		in_function = true;
+
 
 		// 1. get the identifier
 		if (m_currentToken.type != Token::Type::IDENTIFIER) return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected an IDENTIFIER" });
@@ -973,6 +1030,7 @@ namespace cg {
 		u32 count = parameters.size();
 		for (u64 i = 0; i < parameters.size(); i++) m_SyntaxTree.m_identifierIndices.push_back(parameters[i]);
 
+		in_function = false;
 		return result.Success(m_SyntaxTree.FnDefNode(target, start, count, body));
 	}
 	ParseResult Parser::let_stmt() {
@@ -1051,6 +1109,7 @@ namespace cg {
 		// 1. initializer
 		u32 init = NodeNull;
 		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			init = m_SyntaxTree.NilNode();
 			advance();
 		}
 		else if (m_currentToken.matches(Token::Type::KEYWORD, "let")) {
@@ -1062,12 +1121,10 @@ namespace cg {
 			if (result.err) return result;
 		}
 
-		std::cout << "init: " << init << std::endl;
-
 		// 2. condition
 		u32 condition = NodeNull;
 		if (m_currentToken.type == Token::Type::SEMICOLON) {
-			advance();
+			condition = m_SyntaxTree.BoolNode(true);
 		}
 		else {
 			condition = result.Register(expr());
@@ -1080,9 +1137,9 @@ namespace cg {
 		// 3. increment
 		u32 increment = NodeNull;
 		if (m_currentToken.type == Token::Type::RPARENTH) {
-			advance();
+			increment = m_SyntaxTree.NilNode();
 		}
-		else {
+		if (m_currentToken.type != Token::Type::RPARENTH) {
 			increment = result.Register(expr());
 			if (result.err) return result;
 		}
@@ -1114,13 +1171,36 @@ namespace cg {
 		advance();
 
 		// 1. get the expression
-		u32 _expr = result.Register(expr());
-		if (result.err) return result;
+		u32 _expr = 0;
+		if (m_currentToken.type != Token::Type::SEMICOLON) {
+			_expr = result.Register(expr());
+			if (result.err) return result;
+		}
+		else {
+			_expr = m_SyntaxTree.NilNode();
+		}
 
 		// 2. check for a semi-colon
 		if (m_currentToken.type == Token::Type::SEMICOLON) {
 			advance();
 			return result.Success(m_SyntaxTree.ReturnNode(_expr));
+		}
+		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
+	}
+	ParseResult Parser::state_stmt() {
+		ParseResult result = {};
+		Token tok = m_currentToken;
+		advance();
+
+		// Note: I already know that the type of 'tok' is guaranteed to be a 'KEYWORD', now I just need to check the value.
+		u32 stateNode = NodeNull;
+		if (tok.value == "break") stateNode = m_SyntaxTree.BreakNode();
+		else if (tok.value == "continue") stateNode = m_SyntaxTree.ContinueNode();
+		else return result.Failure({ tok.position.copy(), Err::Type::InvalidSyntaxErr, "Unexpected keyword!" });
+
+		if (m_currentToken.type == Token::Type::SEMICOLON) {
+			advance();
+			return result.Success(stateNode);
 		}
 		return result.Failure({ m_currentToken.position.copy(), Err::Type::InvalidSyntaxErr, "Expected ';'" });
 	}

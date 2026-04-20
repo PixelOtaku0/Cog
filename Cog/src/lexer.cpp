@@ -10,11 +10,9 @@ namespace cg {
 		"elif",
 		"else",
 		"while",
-		"pass",
 		"continue",
 		"break",
 		"for",
-		"in",
 		"fn",
 		"return",
 	};
@@ -112,10 +110,11 @@ namespace cg {
 
 		case Token::Type::EoF: return "[EoF]"; break;
 
-		default: ASSERT(0, "Invalid Token Type!");
+		default: break;
 		}
 
 		// will never execute, this is only here to stop 'pedantic' warnings.
+		ASSERT(0, "Invalid Token Type!");
 		return "";
 	}
 
@@ -174,7 +173,7 @@ namespace cg {
 			else if (m_current_char == '-') result.tokenArray.push_back(makeTwoCharToken(Token::Type::MINUS, '>', Token::Type::ARROW));
 			else if (m_current_char == '*') result.tokenArray.push_back(makeTwoCharToken(Token::Type::MUL, '*', Token::Type::POW));
 
-			// TODO: find a more eligant way to deal with these. I need to add the '>>' and '<<' operators
+			// TODO: find a more eligant way to deal with these. I need to add the '>', '>=', '>>' and '<', '<=', '<<' operators
 			else if (m_current_char == '>') {
 
 				// update the start
@@ -247,8 +246,8 @@ namespace cg {
 
 			// invalid character
 			else {
-				Err err = { m_pos.copy(), Err::Type::IllegalCharErr, str("'") + m_current_char + "' is an invalid character" };
-				return { {}, err };
+				result.err = { m_pos.copy(), Err::Type::IllegalCharErr, str("'") + m_current_char + "' is an invalid character" };
+				break;
 			}
 		}
 
@@ -311,6 +310,8 @@ namespace cg {
 
 		// advance till we get to the next quotation mark
 		while (m_current_char != '"' && m_current_char != '\0') {
+
+			// TODO: Generate error in the case of unterminated string!!!
 			advance();
 		}
 

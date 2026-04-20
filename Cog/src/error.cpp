@@ -9,7 +9,7 @@ namespace cg {
 
 		// Format error
 		ss << "\033[31m";
-		ss << TypeToStr(type) << ": " << description << ".\n";
+		ss << TypeToStr(type) << ": " << description << "\n";
 		ss << "line: " << pos.line << " col: " << pos.col << "\n";
 		ss << "\033[0m";
 
@@ -23,10 +23,10 @@ namespace cg {
 		case Err::Type::InvalidSyntaxErr: return "InvalidSyntaxErr"; break;
 		case Err::Type::CompileErr: return "CompileErr"; break;
 		case Err::Type::RuntimeErr: return "RuntimeErr"; break;
-
-		default: ASSERT(0, "Invalid Error Type!");
+		default: break;
 		}
 
+		ASSERT(0, "Invalid Error Type!");
 		return "";
 	}
 

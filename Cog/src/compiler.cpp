@@ -39,3 +39,16 @@ namespace cg {
 	}
 
 } // cg
+
+
+/*
+
+	// create program create configuration
+	cg::CompileConfig cfg = {};
+	cfg.path = "test.cg";
+	cfg.source = cg::readF("test.cg");
+
+	// compile program
+	cg::Compiler compiler(cfg);
+	compiler.compile();
+*/

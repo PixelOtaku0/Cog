@@ -36,6 +36,8 @@ namespace cg {
 			WhileNode,
 			BlockNode,
 			ReturnNode,
+			BreakNode,
+			ContinueNode,
 			FnDefNode,
 			VarDeclareNode,
 
@@ -100,6 +102,8 @@ namespace cg {
 		u32 IfNode(u32 start, u32 count, u32 else_body);
 		u32 ForNode(u32 init, u32 condition, u32 increment, u32 body);
 		u32 WhileNode(u32 condition, u32 body);
+		u32 BreakNode();
+		u32 ContinueNode();
 		u32 ReturnNode(u32 expression);
 		u32 BlockNode(u32 start, u32 count);
 
@@ -155,9 +159,13 @@ namespace cg {
 		ParseResult for_stmt();
 		ParseResult while_stmt();
 		ParseResult return_stmt();
+		ParseResult state_stmt();
 		ParseResult block();
 
 	private:
+
+		bool in_function = false;
+
 		i32 m_tokenIndex = -1;
 		Token m_currentToken = {};
 		SyntaxTree& m_SyntaxTree;

@@ -29,7 +29,7 @@ namespace cg {
     str CharMul(char _char, u32 count);
     str StringMul(str _str, u32 count);
 
-    // read from a file then create a string from the file comntents.
+    // read from a file then return a string from the file comntents.
     str readF(const str& path);
 
     // write given string data to a file.

@@ -6,10 +6,10 @@
 namespace cg {
 
     // The keywords in the language.
-    constexpr u64 KeywordCount = 12;
+    constexpr u64 KeywordCount = 10;
     extern const std::array<str, KeywordCount> KEYWORDS;
 
-	// A reference to a part of 'CoG' code.
+	// A reference to a part of 'CoG' source code.
 	struct Position {
 
 		Position() = default;
@@ -64,6 +64,7 @@ namespace cg {
             BIT_LSHFT,      // <<
 
             EQ,             // =
+
             EE,             // ==
             NE,             // !=
             GT,             // >
